@@ -30,17 +30,30 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true, mongo: mongoose.connection.readyState === 1 ? "connected" : "disconnected" });
 });
 
-// Development: Vite serves the app on 3000 and proxies /api here (3001).
-// Production: npm run build creates frontend/dist, served by this server on 3000.
+app.use("/api", (req, res) => {
+  res.status(404).json({ message: "API route not found" });
+});
+
+// Local/combined deployments still serve the built frontend. A Vercel backend
+// deployment is API-only because the frontend is deployed separately.
 const distFolder = path.join(__dirname, "..", "frontend", "dist");
 const publicFolder = path.join(__dirname, "..", "frontend", "public");
-app.use(express.static(distFolder));
-app.use(express.static(publicFolder));
-app.use((req, res) => {
-  const built = path.join(distFolder, "index.html");
-  const source = path.join(publicFolder, "index.html");
-  res.sendFile(fs.existsSync(built) ? built : source);
-});
+const serveFrontend = !process.env.VERCEL &&
+  (fs.existsSync(distFolder) || fs.existsSync(publicFolder));
+
+if (serveFrontend) {
+  app.use(express.static(distFolder));
+  app.use(express.static(publicFolder));
+  app.use((req, res) => {
+    const built = path.join(distFolder, "index.html");
+    const source = path.join(publicFolder, "index.html");
+    if (fs.existsSync(built)) return res.sendFile(built);
+    if (fs.existsSync(source)) return res.sendFile(source);
+    return res.status(404).json({ message: "Not found" });
+  });
+} else {
+  app.use((req, res) => res.status(404).json({ message: "Not found" }));
+}
 
 app.use((err, req, res, next) => {
   console.error("ERROR:", err.message);
