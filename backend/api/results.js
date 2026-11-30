@@ -3,7 +3,6 @@ const Test = require("../models/Test");
 const Attempt = require("../models/Attempt");
 const User = require("../models/User");
 const XLSX = require("xlsx");
-const PDFDocument = require("pdfkit");
 const {
   canStudentSee,
   audienceMatches,
@@ -194,7 +193,8 @@ function buildExportSheet(selectedRows, meta) {
   return workbook;
 }
 
-function buildExportPdf(selectedRows, meta) {
+async function buildExportPdf(selectedRows, meta) {
+  const { default: PDFDocument } = await import("pdfkit");
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       autoFirstPage: false,
