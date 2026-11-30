@@ -1,0 +1,48 @@
+QUESTION FILE TEMPLATE
+======================
+
+The file supplies QUESTIONS ONLY. Set the test name, subject, instructions
+and duration in the system form. Those fields are not read from the file.
+
+Use the same structure in a TXT file, Word .docx file, PDF, Excel .xlsx sheet or JSON file.
+
+Q1. What is the powerhouse of the cell?
+A) Mitochondria
+B) Ribosome
+C) Nucleus
+D) Golgi body
+E) Cytoplasm
+F) Cell wall
+Answer: A
+Points: 2
+
+Q2. How many chromosomes do humans have?
+A) 23
+B) 46
+C) 44
+D) 48
+Answer: B
+Points: 1
+
+
+EXCEL OPTION
+============
+A table on the first sheet:
+
+question | A | B | C | D | E | F | correct | points
+What is the powerhouse of the cell? | Mitochondria | Ribosome | Nucleus | Golgi body | Cytoplasm | Cell wall | A | 2
+How many chromosomes do humans have? | 23 | 46 | 44 | 48 |  |  | B | 1
+
+Use as many option columns as you need: A, B, C, ... Z, AA, AB, ...
+Empty option cells are ignored.
+
+
+RULES
+=====
+- There is no four-option limit. Use A) B) C) ... as many as you need (minimum 2).
+- "Answer: A" or "correct: B" selects the right option. You can also put a *
+  before the correct option: "* A) Mitochondria".
+- Points default to 1 when not written.
+- The upload fills only the questions. Nothing is saved until you click Save
+  or Save & publish, and save is blocked while any field is empty.
+- Word files must be .docx (not the old .doc format).

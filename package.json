@@ -1,0 +1,13 @@
+{
+  "name": "exam-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root launcher: Vite app on 3000, Express API on 3001 (dev). npm start serves built frontend/dist on 3000.",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "seed": "npm --prefix backend run seed",
+    "fix-code-index": "npm --prefix backend run fix-code-index"
+  }
+}
