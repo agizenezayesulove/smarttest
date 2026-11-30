@@ -47,8 +47,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: err.message });
 });
 
-mongoose.connect(process.env.MONGO_URL)
-  .then(() => console.log("MongoDB connected:", process.env.MONGO_URL))
-  .catch(err => console.error("MongoDB connection error:", err.message));
+if (!process.env.MONGO_URL) {
+  console.error("MongoDB configuration error: MONGO_URL is missing in backend/.env");
+} else {
+  // The Atlas URI is read only from backend/.env. Never log its secret value.
+  mongoose.connect(process.env.MONGO_URL)
+    .then(() => console.log("MongoDB connected"))
+    .catch(err => console.error("MongoDB connection error:", err.message));
+}
 
 app.listen(PORT, () => console.log(`HD SCORES running on http://localhost:${PORT}`));

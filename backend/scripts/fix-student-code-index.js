@@ -10,7 +10,7 @@ const User = require("../models/User");
 (async () => {
   try {
     await mongoose.connect(process.env.MONGO_URL);
-    console.log("MongoDB connected:", process.env.MONGO_URL);
+    console.log("MongoDB connected");
 
     const indexes = await User.collection.indexes();
     if (indexes.some((i) => i.name === "code_1")) {

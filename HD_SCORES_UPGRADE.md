@@ -50,13 +50,15 @@ Unrelated auth, forgot-password, SMTP, leaderboard, export, monitoring, profile,
 
 ## 5. Environment variables
 
-Existing variables are unchanged:
+MongoDB has exactly one configuration source: `MONGO_URL` in `backend/.env`. There is no separate `MONGO_PASSWORD` variable and no URI-building helper. The working Atlas database user is `smarttest`; the template below keeps `YOUR_ATLAS_PASSWORD` as a placeholder, which must never be copied into source code, logs or git.
 
 ```env
 PORT=3000
-MONGO_URL=mongodb://127.0.0.1:27017/exam_system
+MONGO_URL=mongodb+srv://smarttest:YOUR_ATLAS_PASSWORD@cluster0.lo3yzxk.mongodb.net/exam-system?retryWrites=true&w=majority
 SESSION_SECRET=<long-random-production-secret>
 ```
+
+The backend loads this file with an explicit path (`path.join(__dirname, ".env")`) and connects with `mongoose.connect(process.env.MONGO_URL)`. The SRV host has no port. The development launcher still starts the Express API on `3001` and Vite on `3000`; those ports are never part of `MONGO_URL`. Keep `backend/.env` out of git; `backend/.env.example` is the safe template.
 
 Password reset email configuration in `backend/.env`:
 
@@ -114,10 +116,16 @@ No destructive migration is required.
 
 ## 9. Verification already performed
 
-- `npm run build` passes.
-- Generated artifacts were regenerated with `make-code-md.ps1` and `gen-dev-view.js`, then rebuilt so `frontend/dist` matches `frontend/public`.
-- No source file references the removed global settings, admin capability or old copy handlers.
-- Affected Create Test and student examination flows were exercised on an isolated temporary database without touching live ports.
+- A Git checkpoint branch `audit/hdscore-preserve` was created at `HEAD` before the audit; no live port (`3000`/`3001`) was stopped or rebound.
+- All 58 tracked source files in `HEAD` are still present. The only new working-tree source file is the safe `backend/.env.example`; no module, model, page, component or collection was deleted.
+- Route declarations are byte-for-byte identical to `HEAD` in `server.js`, `api/auth.js`, `api/tests.js`, `api/results.js` and `api/monitoring.js` (4 + 7 + 13 + 4 + 2 mounts respectively). The committed baseline has no separate administrator role/API; administrative management is the teacher workspace.
+- API regression on an isolated temporary database (`3037`/`3025`): 41 checks passed, 0 failed. Covered existing teacher/student login, signup, password-reset token, profile save, test create/edit/publish/delete, per-test copy flag, hidden correct answers, submission and grading, score history, results overview and CSV export, monitoring session/heartbeat/incident, teacher/student permissions and logout.
+- File-upload regression on another isolated database (`3013`): all 8 checks passed for TXT, DOCX, XLSX, PDF, JSON, many-question TXT, invalid extension rejection and student denial.
+- Browser UI regression on the same temporary stack: teacher sections (My tests, Create test, Leaderboard, Monitoring, My school & classes) and student sections (Available tests, My scores) all opened. A locked exam showed the `no-question-copy` container with `user-select: none`; answer review showed the saved result.
+- MongoDB configuration was checked without printing its value: only `backend/.env` and `backend/.env.example` exist, `MONGO_URL` is present with user `smarttest`, host `cluster0.lo3yzxk.mongodb.net`, database `exam-system`, no port, no template placeholder, and no separate `MONGO_PASSWORD` variable.
+- The earlier `bad auth` was resolved by the user updating the Atlas credentials in the local `.env`. A direct `mongoose.connect(process.env.MONGO_URL)` now returns `connected`.
+- The backend was started on a temporary port `3040` only: `/api/health` returned `{"ok":true,"mongo":"connected"}` and stdout printed `MongoDB connected`. Port `3040` was cleared afterwards; live ports `3000` and `3001` were not touched. No URI or credential value is printed in source, logs, docs or git.
+- `npm run build` passes, and `CODE.md`, `frontend/public/dev-view.html`, `frontend/dist/dev-view.html` and `frontend/dist/index.html` were regenerated after the final source/doc state rather than hand-edited.
 
 ## 10. Deployment
 

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🎓 HD SCORES
 
 A system that helps **teachers create tests**, lets **students take them on a computer, touch screen or phone**, grades them automatically, gives each student their own scores, and gives teachers a **leaderboard of their students' scores**. The sign-in page uses a clean, light-gray SaaS surface with navy and royal-blue accents; the form card is white with soft shadows and lifts gently on hover or keyboard focus. The `HD SCORES` title sits to the left of the card in large navy-to-blue gradient letters, while the card shows `Login form`, `Signup form`, `Forgot password` or `Set a new password` depending on the active step. Every button has a short sliding highlight that works with a mouse, keyboard or finger. Every page also has a black footer with role-based quick links and a list of all system features. On **Create test**, a teacher can require a camera, a microphone, or allow a camera-only device before a student starts; those choices are saved with the test. A separate **Exam Security & Camera Monitoring Settings** panel adds optional AI face monitoring, warnings, incidents and automatic submission rules — it stays off until a teacher turns it on for one test. The teacher **Monitoring** tab is a premium, responsive SaaS dashboard with real-time statistic cards, searchable/filterable student sessions, an incident timeline, test policy rules and a detailed student modal.
@@ -278,3 +279,7 @@ Implemented in `backend/api/` and mounted by `backend/server.js`.
 - To add many students, extend `backend/seed.js` or use **Sign up** in the interface.
 - After updating an older database, run `npm run fix-code-index` once from the project root. It removes the old global `code_1` unique index, fills the new keys for existing students, and creates the `studentCodePerSchoolClass` index. Restart the API afterwards.
 - The login form disables browser autofill for email and password. To erase credentials already saved by the browser, remove them in the browser's password manager (for example `chrome://password-manager/passwords`).
+=======
+# smarttest
+that is smart test project contained
+>>>>>>> d4edecc76c307430e85296d69dbfd9bbc97d8995

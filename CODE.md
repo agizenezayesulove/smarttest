@@ -55,6 +55,30 @@
 
 ---
 
+## backend\.env.example
+
+```js
+# Express API port in development is supplied by frontend/scripts/dev.js as 3001.
+# Production can serve the built frontend/API on 3000; neither port belongs in MONGO_URL.
+PORT=3000
+
+# MongoDB has one configuration source only: this MONGO_URL.
+# Atlas SRV connection: hostname only, no :27017 and no :3001.
+MONGO_URL=mongodb+srv://smarttest:YOUR_ATLAS_PASSWORD@cluster0.lo3yzxk.mongodb.net/exam-system?retryWrites=true&w=majority
+
+SESSION_SECRET=
+
+# Password reset email (optional until Forgot Password is configured)
+APP_BASE_URL=
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+```
+
+---
+
 ## backend\server.js
 
 ```js
@@ -107,9 +131,14 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: err.message });
 });
 
-mongoose.connect(process.env.MONGO_URL)
-  .then(() => console.log("MongoDB connected:", process.env.MONGO_URL))
-  .catch(err => console.error("MongoDB connection error:", err.message));
+if (!process.env.MONGO_URL) {
+  console.error("MongoDB configuration error: MONGO_URL is missing in backend/.env");
+} else {
+  // The Atlas URI is read only from backend/.env. Never log its secret value.
+  mongoose.connect(process.env.MONGO_URL)
+    .then(() => console.log("MongoDB connected"))
+    .catch(err => console.error("MongoDB connection error:", err.message));
+}
 
 app.listen(PORT, () => console.log(`HD SCORES running on http://localhost:${PORT}`));
 ```
@@ -219,7 +248,7 @@ const User = require("../models/User");
 (async () => {
   try {
     await mongoose.connect(process.env.MONGO_URL);
-    console.log("MongoDB connected:", process.env.MONGO_URL);
+    console.log("MongoDB connected");
 
     const indexes = await User.collection.indexes();
     if (indexes.some((i) => i.name === "code_1")) {
