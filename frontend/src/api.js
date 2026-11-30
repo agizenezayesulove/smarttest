@@ -1,13 +1,24 @@
+
+const API_URL = import.meta.env.PROD
+  ? (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "")
+  : "";
+
+function getApiUrl(path) {
+  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export async function api(path, method = "GET", body) {
   const options = {
     method: method,
-    credentials: "same-origin",
+    credentials: "include",
     headers: { "Content-Type": "application/json" }
   };
+
   if (body !== undefined) options.body = JSON.stringify(body);
 
-  const response = await fetch(path, options);
+  const response = await fetch(getApiUrl(path), options);
   const data = await response.json().catch(() => ({}));
+
   if (!response.ok) throw new Error(data.message || "Error " + response.status);
   return data;
 }
@@ -16,11 +27,13 @@ export async function api(path, method = "GET", body) {
 export async function uploadApi(path, file) {
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(path, {
+
+  const response = await fetch(getApiUrl(path), {
     method: "POST",
-    credentials: "same-origin",
+    credentials: "include",
     body: form
   });
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || "Error " + response.status);
   return data;
@@ -35,7 +48,6 @@ export function fmtDate(value) {
 }
 
 export function letter(index) {
-  // A, B, ... Z, AA, AB ... so a teacher can add as many options as needed.
   let number = index + 1;
   let text = "";
   while (number > 0) {
