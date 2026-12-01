@@ -1,1 +1,65 @@
 
+const apiUrlFromEnv = String(import.meta.env.VITE_API_URL || "").trim();
+const PRODUCTION_API_URL = (apiUrlFromEnv || "https://hd-scores-backend.vercel.app").replace(/\/+$/, "");
+const API_URL = import.meta.env.PROD ? PRODUCTION_API_URL : "";
+
+export function getApiUrl(path) {
+  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export async function api(path, method = "GET", body) {
+  const options = {
+    method: method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" }
+  };
+
+  if (body !== undefined) options.body = JSON.stringify(body);
+
+  const response = await fetch(getApiUrl(path), options);
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) throw new Error(data.message || "Error " + response.status);
+  return data;
+}
+
+// Upload a file without setting Content-Type; the browser adds the boundary.
+export async function uploadApi(path, file) {
+  const form = new FormData();
+  form.append("file", file);
+
+  const response = await fetch(getApiUrl(path), {
+    method: "POST",
+    credentials: "include",
+    body: form
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Error " + response.status);
+  return data;
+}
+
+export function fmtDate(value) {
+  if (!value) return "-";
+  return new Date(value).toLocaleString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
+  });
+}
+
+export function letter(index) {
+  let number = index + 1;
+  let text = "";
+  while (number > 0) {
+    number--;
+    text = String.fromCharCode(65 + (number % 26)) + text;
+    number = Math.floor(number / 26);
+  }
+  return text;
+}
+
+export function pctClass(percent) {
+  if (percent >= 80) return "hi";
+  if (percent < 50) return "lo";
+  return "";
+}
