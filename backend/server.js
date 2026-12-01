@@ -54,6 +54,7 @@ app.use("/api", (req, res) => {
   res.status(404).json({ message: "API route not found" });
 });
 
+
 // Local/combined deployments still serve the built frontend. A Vercel backend
 // deployment is API-only because the frontend is deployed separately.
 const distFolder = path.join(__dirname, "..", "frontend", "dist");
