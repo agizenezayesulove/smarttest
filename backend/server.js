@@ -8,19 +8,16 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 let mongoError = null;
 
-// Cache the Mongoose connection across Vercel serverless invocations.
-// Without this, every cold start opens a new connection that can be
-// abruptly closed when the function instance is recycled, causing
-// intermittent "disconnected" and "buffering timed out" errors.
-const cached = globalThis.__mongooseCache ||
-  (globalThis.__mongooseCache = { conn: null, promise: null, error: null });
-
+// On Vercel serverless each invocation is isolated, so we connect per
+// invocation and await completion before routes handle requests.
+// bufferCommands: false prevents operations from silently buffering and
+// timing out after 10s when not yet connected.
 const MONGO_OPTIONS = {
-  bufferCommands: false,          // fail fast instead of buffering when disconnected
-  maxPoolSize: 10,                // limit concurrent connections per function instance
-  serverSelectionTimeoutMS: 5000, // give up quickly if Atlas is unreachable
-  socketTimeoutMS: 45000,         // close stale sockets
-  family: 4,                      // prefer IPv4 (important in serverless environments)
+  bufferCommands: false,
+  maxPoolSize: 10,
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 45000,
+  family: 4,
 };
 
 const ALLOWED_ORIGINS = new Set([
@@ -66,7 +63,7 @@ app.get("/api/health", (req, res) => {
   const readyState = mongoose.connection.readyState;
   const mongo = readyState === 1 ? "connected" : readyState === 2 ? "connecting" : "disconnected";
   const payload = { ok: true, mongo, mongoConfigured: Boolean(process.env.MONGO_URL) };
-  if (mongo !== "connected") payload.mongoError = cached.error || mongoError;
+  if (mongo !== "connected") payload.mongoError = mongoError;
   res.json(payload);
 });
 
@@ -104,50 +101,28 @@ app.use((err, req, res, next) => {
 if (!process.env.MONGO_URL) {
   mongoError = "MONGO_URL is not configured in this deployment";
   console.error("MongoDB configuration error:", mongoError);
-  cached.error = mongoError;
 } else {
-  // Ensure the connection is complete before any route handles a request.
+  // Connect per invocation and await completion before routes handle requests.
   // With bufferCommands: false, Mongoose throws instead of buffering when
-  // not connected, so we await connect() at module load.
+  // not connected, so we must await connect() here.
   ;(async () => {
-    if (cached.conn) return; // reused from a previous invocation
-    if (!cached.promise) {
-      cached.promise = mongoose
-        .connect(process.env.MONGO_URL, MONGO_OPTIONS)
-        .then(() => {
-          cached.conn = mongoose.connection;
-          cached.error = null;
-          console.log("MongoDB connected");
-        })
-        .catch((err) => {
-          cached.error = String(err && err.message ? err.message : err).slice(0, 300);
-          cached.promise = null; // allow retry on next invocation
-          console.error("MongoDB connection error:", cached.error);
-        });
-    }
     try {
-      await cached.promise;
-    } catch {
-      // connection failed; routes will report the error via /api/health
+      await mongoose.connect(process.env.MONGO_URL, MONGO_OPTIONS);
+      console.log("MongoDB connected");
+    } catch (err) {
+      mongoError = String(err && err.message ? err.message : err).slice(0, 300);
+      console.error("MongoDB connection error:", mongoError);
     }
   })();
 }
 
-// Track connection lifecycle so we can see disconnects in /api/health.
+// Track connection state for /api/health reporting.
 mongoose.connection.on("disconnected", () => {
   console.warn("MongoDB disconnected");
-  cached.conn = null;
-  cached.promise = null;
-  cached.error = "MongoDB disconnected";
-});
-mongoose.connection.on("reconnected", () => {
-  console.log("MongoDB reconnected");
-  cached.conn = mongoose.connection;
-  cached.error = null;
 });
 mongoose.connection.on("error", (err) => {
-  cached.error = String(err && err.message ? err.message : err).slice(0, 300);
-  console.error("MongoDB connection error:", cached.error);
+  mongoError = String(err && err.message ? err.message : err).slice(0, 300);
+  console.error("MongoDB connection error:", mongoError);
 });
 
 if (!process.env.VERCEL) {
