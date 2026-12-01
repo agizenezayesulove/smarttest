@@ -105,24 +105,32 @@ if (!process.env.MONGO_URL) {
   mongoError = "MONGO_URL is not configured in this deployment";
   console.error("MongoDB configuration error:", mongoError);
   cached.error = mongoError;
-} else if (cached.conn) {
-  // Reuse an existing connection across invocations.
-  mongoose.connection = cached.conn;
-} else if (!cached.promise) {
-  cached.promise = mongoose
-    .connect(process.env.MONGO_URL, MONGO_OPTIONS)
-    .then((mongooseInstance) => {
-      cached.conn = mongooseInstance.connection;
-      cached.error = null;
-      console.log("MongoDB connected");
-      return cached.conn;
-    })
-    .catch((err) => {
-      cached.error = String(err && err.message ? err.message : err).slice(0, 300);
-      console.error("MongoDB connection error:", cached.error);
-      cached.promise = null; // allow retry on next invocation
-      throw err;
-    });
+} else {
+  // Ensure the connection is complete before any route handles a request.
+  // With bufferCommands: false, Mongoose throws instead of buffering when
+  // not connected, so we await connect() at module load.
+  ;(async () => {
+    if (cached.conn) return; // reused from a previous invocation
+    if (!cached.promise) {
+      cached.promise = mongoose
+        .connect(process.env.MONGO_URL, MONGO_OPTIONS)
+        .then(() => {
+          cached.conn = mongoose.connection;
+          cached.error = null;
+          console.log("MongoDB connected");
+        })
+        .catch((err) => {
+          cached.error = String(err && err.message ? err.message : err).slice(0, 300);
+          cached.promise = null; // allow retry on next invocation
+          console.error("MongoDB connection error:", cached.error);
+        });
+    }
+    try {
+      await cached.promise;
+    } catch {
+      // connection failed; routes will report the error via /api/health
+    }
+  })();
 }
 
 // Track connection lifecycle so we can see disconnects in /api/health.
