@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api, fmtDate, pctClass } from "./api";
+import { api, fmtDate, getApiUrl, pctClass } from "./api";
 import {
   AlertCircle,
   Award,
@@ -205,8 +205,8 @@ export default function Leaderboard({ refresh, focusTestId, isTeacher, onToast }
         range: exportRange,
         format: exportFormat
       });
-      const response = await fetch(`/api/results/export?${params.toString()}`, {
-        credentials: "same-origin"
+      const response = await fetch(getApiUrl(`/api/results/export?${params.toString()}`), {
+        credentials: "include"
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));

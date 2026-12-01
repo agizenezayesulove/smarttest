@@ -4,6 +4,13 @@ const User = require("../models/User");
 const SECRET = process.env.SESSION_SECRET || "change-this-secret-in-production";
 const COOKIE = "exam_session";
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const CROSS_SITE = Boolean(process.env.VERCEL) || process.env.NODE_ENV === "production";
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: CROSS_SITE ? "none" : "lax",
+  secure: CROSS_SITE,
+  path: "/"
+};
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -42,15 +49,13 @@ function verifyToken(token) {
 
 function setSession(res, user) {
   res.cookie(COOKIE, signToken({ id: user._id.toString(), role: user.role }), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: false,
+    ...COOKIE_OPTIONS,
     maxAge: MAX_AGE
   });
 }
 
 function clearSession(res) {
-  res.clearCookie(COOKIE, { httpOnly: true, sameSite: "lax" });
+  res.clearCookie(COOKIE, COOKIE_OPTIONS);
 }
 
 function readSession(req) {

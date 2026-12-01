@@ -1,9 +1,9 @@
 
-const API_URL = import.meta.env.PROD
-  ? (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "")
-  : "";
+const apiUrlFromEnv = String(import.meta.env.VITE_API_URL || "").trim();
+const PRODUCTION_API_URL = (apiUrlFromEnv || "https://smarttest-weux.vercel.app").replace(/\/+$/, "");
+const API_URL = import.meta.env.PROD ? PRODUCTION_API_URL : "";
 
-function getApiUrl(path) {
+export function getApiUrl(path) {
   return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
