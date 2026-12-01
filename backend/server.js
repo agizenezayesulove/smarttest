@@ -8,6 +8,21 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 let mongoError = null;
 
+// Cache the Mongoose connection across Vercel serverless invocations.
+// Without this, every cold start opens a new connection that can be
+// abruptly closed when the function instance is recycled, causing
+// intermittent "disconnected" and "buffering timed out" errors.
+const cached = globalThis.__mongooseCache ||
+  (globalThis.__mongooseCache = { conn: null, promise: null, error: null });
+
+const MONGO_OPTIONS = {
+  bufferCommands: false,          // fail fast instead of buffering when disconnected
+  maxPoolSize: 10,                // limit concurrent connections per function instance
+  serverSelectionTimeoutMS: 5000, // give up quickly if Atlas is unreachable
+  socketTimeoutMS: 45000,         // close stale sockets
+  family: 4,                      // prefer IPv4 (important in serverless environments)
+};
+
 const ALLOWED_ORIGINS = new Set([
   "https://smarttest-appa.vercel.app",
   "http://localhost:3000",
@@ -51,7 +66,7 @@ app.get("/api/health", (req, res) => {
   const readyState = mongoose.connection.readyState;
   const mongo = readyState === 1 ? "connected" : readyState === 2 ? "connecting" : "disconnected";
   const payload = { ok: true, mongo, mongoConfigured: Boolean(process.env.MONGO_URL) };
-  if (mongo !== "connected" && mongoError) payload.mongoError = mongoError;
+  if (mongo !== "connected") payload.mongoError = cached.error || mongoError;
   res.json(payload);
 });
 
@@ -89,15 +104,43 @@ app.use((err, req, res, next) => {
 if (!process.env.MONGO_URL) {
   mongoError = "MONGO_URL is not configured in this deployment";
   console.error("MongoDB configuration error:", mongoError);
-} else {
-  // The Atlas URI is read only from the environment. Never log its secret value.
-  mongoose.connect(process.env.MONGO_URL)
-    .then(() => console.log("MongoDB connected"))
-    .catch(err => {
-      mongoError = String(err && err.message ? err.message : err).slice(0, 300);
-      console.error("MongoDB connection error:", mongoError);
+  cached.error = mongoError;
+} else if (cached.conn) {
+  // Reuse an existing connection across invocations.
+  mongoose.connection = cached.conn;
+} else if (!cached.promise) {
+  cached.promise = mongoose
+    .connect(process.env.MONGO_URL, MONGO_OPTIONS)
+    .then((mongooseInstance) => {
+      cached.conn = mongooseInstance.connection;
+      cached.error = null;
+      console.log("MongoDB connected");
+      return cached.conn;
+    })
+    .catch((err) => {
+      cached.error = String(err && err.message ? err.message : err).slice(0, 300);
+      console.error("MongoDB connection error:", cached.error);
+      cached.promise = null; // allow retry on next invocation
+      throw err;
     });
 }
+
+// Track connection lifecycle so we can see disconnects in /api/health.
+mongoose.connection.on("disconnected", () => {
+  console.warn("MongoDB disconnected");
+  cached.conn = null;
+  cached.promise = null;
+  cached.error = "MongoDB disconnected";
+});
+mongoose.connection.on("reconnected", () => {
+  console.log("MongoDB reconnected");
+  cached.conn = mongoose.connection;
+  cached.error = null;
+});
+mongoose.connection.on("error", (err) => {
+  cached.error = String(err && err.message ? err.message : err).slice(0, 300);
+  console.error("MongoDB connection error:", cached.error);
+});
 
 if (!process.env.VERCEL) {
   app.listen(PORT, () => console.log(`HD SCORES running on http://localhost:${PORT}`));
