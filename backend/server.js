@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+let mongoError = null;
 
 const ALLOWED_ORIGINS = new Set([
   "https://smarttest-appa.vercel.app",
@@ -47,7 +48,11 @@ app.use("/api/monitoring", require("./api/monitoring"));
 
 app.get("/api/me", require("./lib/auth").requireAuth, (req, res) => res.json(req.user));
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, mongo: mongoose.connection.readyState === 1 ? "connected" : "disconnected" });
+  const readyState = mongoose.connection.readyState;
+  const mongo = readyState === 1 ? "connected" : readyState === 2 ? "connecting" : "disconnected";
+  const payload = { ok: true, mongo, mongoConfigured: Boolean(process.env.MONGO_URL) };
+  if (mongo !== "connected" && mongoError) payload.mongoError = mongoError;
+  res.json(payload);
 });
 
 app.use("/api", (req, res) => {
@@ -82,12 +87,16 @@ app.use((err, req, res, next) => {
 });
 
 if (!process.env.MONGO_URL) {
-  console.error("MongoDB configuration error: MONGO_URL is missing in backend/.env");
+  mongoError = "MONGO_URL is not configured in this deployment";
+  console.error("MongoDB configuration error:", mongoError);
 } else {
-  // The Atlas URI is read only from backend/.env. Never log its secret value.
+  // The Atlas URI is read only from the environment. Never log its secret value.
   mongoose.connect(process.env.MONGO_URL)
     .then(() => console.log("MongoDB connected"))
-    .catch(err => console.error("MongoDB connection error:", err.message));
+    .catch(err => {
+      mongoError = String(err && err.message ? err.message : err).slice(0, 300);
+      console.error("MongoDB connection error:", mongoError);
+    });
 }
 
 if (!process.env.VERCEL) {
