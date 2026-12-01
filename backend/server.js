@@ -98,23 +98,36 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: err.message });
 });
 
+let connectPromise = null;
+
 if (!process.env.MONGO_URL) {
   mongoError = "MONGO_URL is not configured in this deployment";
   console.error("MongoDB configuration error:", mongoError);
 } else {
-  // Connect per invocation and await completion before routes handle requests.
-  // With bufferCommands: false, Mongoose throws instead of buffering when
-  // not connected, so we must await connect() here.
-  ;(async () => {
-    try {
-      await mongoose.connect(process.env.MONGO_URL, MONGO_OPTIONS);
+  connectPromise = mongoose
+    .connect(process.env.MONGO_URL, MONGO_OPTIONS)
+    .then(() => {
       console.log("MongoDB connected");
-    } catch (err) {
+    })
+    .catch((err) => {
       mongoError = String(err && err.message ? err.message : err).slice(0, 300);
       console.error("MongoDB connection error:", mongoError);
-    }
-  })();
+    });
 }
+
+// Ensure MongoDB is connected before API routes handle requests.
+// With bufferCommands: false, Mongoose throws instead of buffering.
+app.use("/api", async (req, res, next) => {
+  if (!connectPromise) {
+    return res.status(503).json({ message: "Database not configured" });
+  }
+  try {
+    await connectPromise;
+    next();
+  } catch {
+    res.status(503).json({ message: "Database connection failed", error: mongoError });
+  }
+});
 
 // Track connection state for /api/health reporting.
 mongoose.connection.on("disconnected", () => {
