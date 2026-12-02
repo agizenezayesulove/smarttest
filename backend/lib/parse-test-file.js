@@ -45,6 +45,25 @@ async function extract(file) {
   throw new Error("Unsupported file type");
 }
 
+// Split a line that holds multiple side-by-side options (two-column layout).
+// Example: "A. Programmable Logic Controller   B. Personal Logic Computer"
+// Returns [{letter: "A", text: "..."}, {letter: "B", text: "..."}, ...]
+function splitOptions(line) {
+  const pattern = /\b([A-Z]{1,2})[.)]\s*/gi;
+  const matches = [];
+  let match;
+  while ((match = pattern.exec(line)) !== null) {
+    matches.push({ letter: match[1].toUpperCase(), start: match.index, end: match.index + match[0].length });
+  }
+  const parts = [];
+  for (let i = 0; i < matches.length; i++) {
+    const start = matches[i].end;
+    const end = matches[i + 1] ? matches[i + 1].start : line.length;
+    parts.push({ letter: matches[i].letter, text: line.slice(start, end).trim() });
+  }
+  return parts;
+}
+
 // A, B, ..., Z, AA, AB ... -> 0, 1, ..., 25, 26, 27 ...
 function letterIndex(value) {
   const text = String(value || "").trim().toUpperCase();
@@ -79,6 +98,21 @@ function parseQuestions(lines) {
       close();
       current = { text: question[2].trim(), options: [], correctIndex: 0, points: 1, star: -1 };
       continue;
+    }
+
+    // Two-column layout: multiple options side by side on one line,
+    // e.g. "A. Option A   B. Option B   C. Option C   D. Option D"
+    if (current) {
+      const multi = splitOptions(line);
+      if (multi.length >= 2) {
+        for (const part of multi) {
+          const index = letterIndex(part.letter);
+          if (index >= 0 && index < 100) {
+            current.options[index] = part.text;
+          }
+        }
+        continue;
+      }
     }
 
     const option = line.match(/^\s*(\*?\s*)([A-Za-z]+)[.)]\s+(.+)$/);
