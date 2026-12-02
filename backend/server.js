@@ -26,9 +26,9 @@ const MONGO_OPTIONS = {
   family: 4
 };
 
-// CORS
+// CORS CONFIGURATION
 const ALLOWED_ORIGINS = new Set([
-  "https://hd-score-frontend.vercel.app",
+  "https://hd-scores-frontend.vercel.app",
   "http://localhost:3000",
   "http://127.0.0.1:3000"
 ]);
@@ -36,36 +36,48 @@ const ALLOWED_ORIGINS = new Set([
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin) res.vary("Origin");
+  if (origin) {
+    res.vary("Origin");
+  }
 
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
+
     res.setHeader(
       "Access-Control-Allow-Methods",
       "GET, POST, PUT, PATCH, DELETE, OPTIONS"
     );
+
     res.setHeader(
       "Access-Control-Allow-Headers",
       "Content-Type, Authorization"
     );
+
     res.setHeader(
       "Access-Control-Expose-Headers",
       "Content-Disposition"
     );
   }
 
+  // Handle browser preflight requests
   if (req.method === "OPTIONS") {
+    if (!origin || !ALLOWED_ORIGINS.has(origin)) {
+      return res.status(403).json({
+        message: "Origin not allowed"
+      });
+    }
+
     return res.status(204).end();
   }
 
   next();
 });
 
-// JSON
+// JSON BODY PARSER
 app.use(express.json({ limit: "2mb" }));
 
-// Cookies
+// COOKIE PARSER
 app.use((req, res, next) => {
   req.cookies = {};
 
@@ -83,7 +95,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// MongoDB connection
+// MONGODB CONNECTION
 async function connectMongo() {
   if (!process.env.MONGO_URL) {
     mongoError = "MONGO_URL is not configured";
@@ -118,7 +130,7 @@ async function connectMongo() {
   return connectPromise;
 }
 
-// MongoDB connection events
+// MONGODB EVENTS
 mongoose.connection.on("connected", () => {
   mongoError = null;
   console.log("MongoDB connection established");
@@ -136,7 +148,7 @@ mongoose.connection.on("error", (err) => {
   console.error("MongoDB connection error:", mongoError);
 });
 
-// Health check
+// HEALTH CHECK
 app.get("/api/health", (req, res) => {
   const readyState = mongoose.connection.readyState;
 
@@ -160,7 +172,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Ensure MongoDB is connected before API routes
+// ENSURE MONGODB CONNECTION BEFORE API ROUTES
 app.use("/api", async (req, res, next) => {
   if (req.path === "/health") {
     return next();
@@ -177,13 +189,13 @@ app.use("/api", async (req, res, next) => {
   }
 });
 
-// Existing API routes
+// EXISTING API ROUTES
 app.use("/api/auth", require("./api/auth"));
 app.use("/api/tests", require("./api/tests"));
 app.use("/api/results", require("./api/results"));
 app.use("/api/monitoring", require("./api/monitoring"));
 
-// Current user
+// CURRENT USER
 app.get(
   "/api/me",
   require("./lib/auth").requireAuth,
@@ -199,7 +211,7 @@ app.use("/api", (req, res) => {
   });
 });
 
-// Frontend serving for local/combined deployments
+// FRONTEND SERVING FOR LOCAL/COMBINED DEPLOYMENTS
 const distFolder = path.join(
   __dirname,
   "..",
@@ -249,7 +261,7 @@ if (serveFrontend) {
   });
 }
 
-// Global error handler
+// GLOBAL ERROR HANDLER
 app.use((err, req, res, next) => {
   console.error("ERROR:", err.message);
 
@@ -258,11 +270,11 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Local server
+// LOCAL SERVER
 if (!process.env.VERCEL) {
-  app.listen(PORT, () => {
+  app.listen(PORT, "0.0.0.0", () => {
     console.log(
-      `HD SCORES running on http://localhost:${PORT}`
+      `HD SCORES running on port ${PORT}`
     );
 
     connectMongo().catch(() => {
