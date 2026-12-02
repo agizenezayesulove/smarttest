@@ -108,7 +108,7 @@ router.get("/overview", async (req, res) => {
 
     res.json({ totals: totals, tests: items });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -155,7 +155,7 @@ router.get("/:testId", async (req, res) => {
       }))
     });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 

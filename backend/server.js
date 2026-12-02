@@ -63,7 +63,7 @@ app.get("/api/health", (req, res) => {
   const readyState = mongoose.connection.readyState;
   const mongo = readyState === 1 ? "connected" : readyState === 2 ? "connecting" : "disconnected";
   const payload = { ok: true, mongo, mongoConfigured: Boolean(process.env.MONGO_URL) };
-  if (mongo !== "connected") payload.mongoError = mongoError;
+  if (mongo !== "connected") payload.mongoError = SYSTEM_ERROR_MESSAGE;
   res.json(payload);
 });
 
@@ -93,9 +93,11 @@ if (serveFrontend) {
   app.use((req, res) => res.status(404).json({ message: "Not found" }));
 }
 
+const SYSTEM_ERROR_MESSAGE = "Sorry, the system is under development. Please try again later.";
+
 app.use((err, req, res, next) => {
   console.error("ERROR:", err.message);
-  res.status(500).json({ message: err.message });
+  res.status(500).json({ message: SYSTEM_ERROR_MESSAGE });
 });
 
 let connectPromise = null;

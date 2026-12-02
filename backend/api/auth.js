@@ -121,7 +121,7 @@ router.post("/register", async (req, res) => {
         message: "That student code is already used in this school and class"
       });
     }
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -135,7 +135,7 @@ router.post("/login", async (req, res) => {
     setSession(res, user);
     res.json({ message: "Welcome back", user: publicUser(user) });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -185,7 +185,7 @@ router.post("/forgot-password", async (req, res) => {
 
     res.json(genericForgotResponse());
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -202,7 +202,7 @@ router.get("/reset/:token", async (req, res) => {
     }
     res.json({ valid: true });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -249,7 +249,7 @@ router.post("/reset/:token", async (req, res) => {
 
     res.json({ message: "Password reset successfully. You can now log in." });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -279,7 +279,7 @@ router.put("/profile", requireAuth, async (req, res) => {
     await user.save();
     res.json({ message: "Profile updated", user: publicUser(user) });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 

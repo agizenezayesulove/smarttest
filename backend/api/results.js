@@ -109,7 +109,7 @@ router.get("/overview", async (req, res) => {
       scope: teacherScope(req.user)
     });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -416,7 +416,7 @@ router.get("/export", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(buffer);
   } catch (e) {
-    if (!res.headersSent) return res.status(500).json({ message: e.message });
+    if (!res.headersSent) return res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
     res.end();
   }
 });
@@ -448,7 +448,7 @@ router.get("/:testId/eligible", async (req, res) => {
       }))
     });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -518,7 +518,7 @@ router.get("/:testId", async (req, res) => {
         : null
     });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 

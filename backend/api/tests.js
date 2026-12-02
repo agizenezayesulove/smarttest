@@ -189,7 +189,7 @@ router.post("/", requireRole("teacher"), async (req, res) => {
     });
     res.status(201).json({ message: "Test created", test: test });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -239,7 +239,7 @@ router.get("/", async (req, res) => {
     }
     res.json(list);
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -261,7 +261,7 @@ router.get("/:id", async (req, res) => {
     item.myAttempt = mine.length ? mine[0] : null;
     res.json(item);
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -277,7 +277,7 @@ router.get("/:id/monitoring", async (req, res) => {
     }
     res.json({ testId: test._id, title: test.title, cameraMonitoring: monitoringOf(test) });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -307,7 +307,7 @@ router.post("/:id/monitoring/session", requireRole("student"), async (req, res) 
       status: session.status
     });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -324,7 +324,7 @@ router.post("/:id/monitoring/heartbeat", requireRole("student"), async (req, res
     await session.save();
     res.json({ ok: true });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -387,7 +387,7 @@ router.post("/:id/monitoring/incident", requireRole("student"), async (req, res)
       incidentId: incident._id
     });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -422,7 +422,7 @@ router.put("/:id", requireRole("teacher"), async (req, res) => {
     await test.save();
     res.json({ message: "Test updated", test: test });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -441,7 +441,7 @@ router.patch("/:id/publish", requireRole("teacher"), async (req, res) => {
     await test.save();
     res.json({ message: test.published ? "Test is now available to students" : "Test is not available", published: test.published });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -455,7 +455,7 @@ router.delete("/:id", requireRole("teacher"), async (req, res) => {
     await MonitoringIncident.deleteMany({ testId: test._id });
     res.json({ message: "Test, scores and monitoring history were deleted" });
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -569,7 +569,7 @@ router.post("/:id/submit", requireRole("student"), async (req, res) => {
     // The unique (testId, studentId) index closes the race between two quick
     // submits, for example a timer submit and a monitoring auto-submit.
     if (e && e.code === 11000) return res.status(403).json({ message: "You have already taken this test" });
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
@@ -590,7 +590,7 @@ router.get("/mine/all", requireRole("student"), async (req, res) => {
     attempts.sort((a, b) => b.submittedAt - a.submittedAt);
     res.json(attempts);
   } catch (e) {
-    res.status(500).json({ message: e.message });
+    res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });
   }
 });
 
