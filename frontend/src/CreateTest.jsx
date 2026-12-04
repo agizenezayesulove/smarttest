@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { api, letter, uploadApi } from "./api";
 import { blankCameraMonitoring, cameraMonitoringOf } from "./monitoring";
@@ -263,12 +262,12 @@ function ToggleRow({
       />
 
       <span className="ct-switch" aria-hidden="true">
-        <span />
+        <span></span>
       </span>
 
       <span className="ct-toggle-copy">
         <strong>
-          {Icon && <Icon size={14} aria-hidden="true />}
+          {Icon && <Icon size={14} aria-hidden="true" />}
           {label}
         </strong>
         <small>{description}</small>
@@ -823,6 +822,13 @@ export default function CreateTest({
               <span>
                 {uploadNotice?.text || "Unable to process the file."}
               </span>
+            </div>
+          )}
+
+          {uploadNotice && uploadStage !== "success" && uploadStage !== "error" && (
+            <div className={`ct-upload-notice ${uploadNotice.type}`} role={uploadNotice.type === "err" ? "alert" : "status"}>
+              {uploadNotice.type === "ok" ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
+              <span>{uploadNotice.text}</span>
             </div>
           )}
 
@@ -1606,7 +1612,7 @@ export default function CreateTest({
                                       d.questions[i].gaps[gIdx].answers[aIdx] =
                                         e.target.value;
                                     })
-                                  }
+                                }
                                   placeholder="Accepted answer"
                                 />
 
@@ -1635,8 +1641,7 @@ export default function CreateTest({
                               onClick={() =>
                                 change(d => {
                                   d.questions[i].gaps[gIdx].answers.push("");
-                                })
-                              }
+                                })}
                               style={{ marginTop: 4 }}
                             >
                               <Plus size={12} aria-hidden="true" />
@@ -1889,7 +1894,7 @@ export default function CreateTest({
           <button
             type="button"
             className="ct-action-btn success"
-            disabled={publishProblems.length > 0}
+            disabled={publishOnlyProblems.length > 0}
             onClick={() => save(true)}
           >
             <Send size={16} aria-hidden="true" />
