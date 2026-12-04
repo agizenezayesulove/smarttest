@@ -73,10 +73,21 @@ function letterIndex(value) {
   return index - 1;
 }
 
-// Maximum length for a Short Answer expected answer.
-// Longer descriptive answers indicate an Open Question (free-text essay),
-// which is excluded from automatic import.
-const MAX_SHORT_ANSWER_LENGTH = 80;
+// Keywords that indicate an Open Question (free-text descriptive answer).
+// These are checked in the question text/instructions, not the answer length.
+const OPEN_QUESTION_KEYWORDS = [
+  "explain", "describe", "discuss", "analyze", "analyse", "elaborate",
+  "write an essay", "essay", "comment on", "evaluate", "critically",
+  "justify", "interpret", "illustrate", "demonstrate", "compare and contrast",
+  "outline", "state and explain", "give reasons", "account for"
+];
+
+// Detect whether a question text/instruction indicates an Open Question
+// (free-text descriptive answer requiring independent explanation).
+function isOpenQuestionText(questionText) {
+  const text = String(questionText || "").toLowerCase();
+  return OPEN_QUESTION_KEYWORDS.some(keyword => text.includes(keyword));
+}
 
 // Split a line into True/False answer tokens.
 // Recognizes "True", "False", "T", "F" and case variations.
@@ -195,8 +206,8 @@ function parseFillInGaps(lines, startIndex, questionText) {
 }
 
 // Parse short answer expected answers from "Answer:" lines.
-// Answers longer than MAX_SHORT_ANSWER_LENGTH indicate an Open Question
-// (free-text descriptive answer) and are excluded.
+// All answers are collected regardless of length. Open Question detection
+// is based on question structure/instructions, not answer length.
 function parseShortAnswerAnswers(lines, startIndex) {
   const answers = [];
   for (let k = startIndex; k < lines.length; k++) {
@@ -205,10 +216,7 @@ function parseShortAnswerAnswers(lines, startIndex) {
     if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
     const answerLine = line.match(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(.+)$/i);
     if (answerLine) {
-      const answer = answerLine[1].trim();
-      if (answer.length <= MAX_SHORT_ANSWER_LENGTH) {
-        answers.push(answer);
-      }
+      answers.push(answerLine[1].trim());
     }
   }
   return answers;
@@ -264,9 +272,9 @@ function parseQuestions(lines) {
         if (answers.length > 0) current.expectedAnswers = answers;
       }
 
-      // Skip Open Questions: questions with no structured answer content.
-      // An Open Question is a free-text descriptive question with no MCQ options,
-      // no True/False answer, no matching pairs, no gaps, and no short-answer answers.
+      // Detect Open Question based on question structure/instructions,
+      // not answer length alone.
+      let isOpenQuestion = false;
       let hasContent = false;
       if (current.type === "mcq" && current.options.length > 0) hasContent = true;
       else if (current.type === "true_false" && Number.isInteger(current.correctIndex)) hasContent = true;
@@ -274,7 +282,38 @@ function parseQuestions(lines) {
       else if (current.type === "fill_in_gaps" && current.gaps.length > 0) hasContent = true;
       else if (current.type === "short_answer" && current.expectedAnswers.length > 0) hasContent = true;
 
-      if (hasContent) {
+      if (current.type === "short_answer") {
+        // Open Question indicators:
+        // 1. Question text contains open-ended instruction keywords
+        //    (explain, describe, discuss, analyze, etc.)
+        // 2. Answer is descriptive (multiple sentences), not a short
+        //    factual answer.
+        const questionText = current.text || "";
+        const hasOpenKeywords = isOpenQuestionText(questionText);
+        const answers = current.expectedAnswers || [];
+        
+        if (hasOpenKeywords) {
+          // Check if answers are descriptive (long enough to require
+          // independent explanation rather than a short factual answer).
+          const hasDescriptiveAnswer = answers.some(a => a.length > 100);
+          if (hasDescriptiveAnswer) {
+            isOpenQuestion = true;
+          } else {
+            // Open keywords but short answer - keep as Short Answer,
+            // flag for teacher review.
+            current.reviewNeeded = true;
+          }
+        }
+      }
+
+      // Skip only questions confidently identified as Open Questions.
+      if (isOpenQuestion) {
+        skippedOpenQuestions++;
+      } else if (hasContent) {
+        questions.push(current);
+      } else if (current.type === "short_answer" && !hasContent) {
+        // Short answer with no answers found - uncertain, flag for review.
+        current.reviewNeeded = true;
         questions.push(current);
       } else {
         skippedOpenQuestions++;
