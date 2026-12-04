@@ -24,14 +24,48 @@ export default function Result({ data, onBack, onScores }) {
       )}
 
       <h3>Answer review</h3>
-      {review.length ? review.map(v => (
-        <div className={"review " + (v.correct ? "good" : "")} key={v.question}>
-          <strong>{v.question}. {v.text}</strong>
-          <div>Your answer: <b>{v.given < 0 ? "(no answer)" : v.options[v.given]}</b> {v.correct ? "✅" : "❌"}</div>
-          {!v.correct && <div>Correct answer: <b>{v.options[v.correctIndex]}</b></div>}
-          <div>Points: {v.earned}/{v.points}</div>
-        </div>
-      )) : <p className="empty">No saved answers for this attempt.</p>}
+      {review.length ? review.map(v => {
+        const type = String(v.type || "mcq");
+        let givenLabel = "";
+        let correctLabel = "";
+        let isCorrect = v.correct === true;
+
+        if (type === "mcq" || type === "true_false") {
+          givenLabel = v.given < 0 ? "(no answer)" : (v.options && v.options[v.given]) || "";
+          correctLabel = (v.options && v.options[v.correctIndex]) || "";
+        } else if (type === "matching") {
+          const pairs = v.matchingPairs || [];
+          const given = v.given || [];
+          givenLabel = pairs.map((p, idx) => {
+            const sm = given[idx] >= 0 ? pairs[given[idx]]?.right : "(no match)";
+            return `${p.left} → ${sm}`;
+          }).join("; ");
+          correctLabel = pairs.map(p => `${p.left} → ${p.right}`).join("; ");
+        } else if (type === "fill_in_gaps") {
+          const gaps = v.gaps || [];
+          const given = v.given || [];
+          givenLabel = gaps.map((gap, idx) => {
+            const ans = given[idx] || "";
+            const isGapCorrect = gap.correct;
+            return `"${gap.text}" → "${ans}"${isGapCorrect ? " ✅" : " ❌"}`;
+          }).join("; ");
+          correctLabel = gaps.map(g => `"${g.text}" → "${g.answers.join(" / ")}"`).join("; ");
+        } else if (type === "short_answer") {
+          givenLabel = v.given || "(no answer)";
+          correctLabel = "See marking guide (teacher-graded)";
+          isCorrect = v.correct === true; // null means not yet graded
+        }
+
+        return (
+          <div className={"review " + (isCorrect ? "good" : "")} key={v.question}>
+            <strong>{v.question}. {v.text}</strong>
+            <div>Your answer: <b>{givenLabel}</b> {isCorrect ? "✅" : v.correct === null ? "⏳" : "❌"}</div>
+            {!isCorrect && v.correct !== null && <div>Correct answer: <b>{correctLabel}</b></div>}
+            {type === "short_answer" && <div>Marking guide: <i>{v.markingGuide || ""}</i></div>}
+            <div>Points: {v.earned}/{v.points}</div>
+          </div>
+        );
+      }) : <p className="empty">No saved answers for this attempt.</p>}
 
       <div className="form-actions">
         <button type="button" className="btn primary" onClick={onBack}>Back to tests</button>
