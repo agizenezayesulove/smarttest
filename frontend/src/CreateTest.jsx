@@ -1612,7 +1612,7 @@ export default function CreateTest({
                                       d.questions[i].gaps[gIdx].answers[aIdx] =
                                         e.target.value;
                                     })
-                                }
+                                  }
                                   placeholder="Accepted answer"
                                 />
 
