@@ -236,9 +236,14 @@ router.post("/upload", requireRole("teacher"), (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ message: "Choose a file to upload" });
     const draft = await parseTestFile(req.file);
+    const skipped = draft.skippedOpenQuestions || 0;
+    const loadedCount = draft.questions.length;
+    const msgParts = [`Loaded ${loadedCount} question(s) from ${req.file.originalname}`];
+    if (skipped > 0) msgParts.push(`Skipped ${skipped} open question(s)`);
     res.json({
-      message: `Loaded ${draft.questions.length} question(s) from ${req.file.originalname}`,
-      test: draft
+      message: msgParts.join(". "),
+      test: draft,
+      skippedOpenQuestions: skipped
     });
   } catch (e) {
     res.status(400).json({ message: e.message });

@@ -73,6 +73,11 @@ function letterIndex(value) {
   return index - 1;
 }
 
+// Maximum length for a Short Answer expected answer.
+// Longer descriptive answers indicate an Open Question (free-text essay),
+// which is excluded from automatic import.
+const MAX_SHORT_ANSWER_LENGTH = 80;
+
 // Split a line into True/False answer tokens.
 // Recognizes "True", "False", "T", "F" and case variations.
 function splitTrueFalse(value) {
@@ -190,6 +195,8 @@ function parseFillInGaps(lines, startIndex, questionText) {
 }
 
 // Parse short answer expected answers from "Answer:" lines.
+// Answers longer than MAX_SHORT_ANSWER_LENGTH indicate an Open Question
+// (free-text descriptive answer) and are excluded.
 function parseShortAnswerAnswers(lines, startIndex) {
   const answers = [];
   for (let k = startIndex; k < lines.length; k++) {
@@ -198,7 +205,10 @@ function parseShortAnswerAnswers(lines, startIndex) {
     if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
     const answerLine = line.match(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(.+)$/i);
     if (answerLine) {
-      answers.push(answerLine[1].trim());
+      const answer = answerLine[1].trim();
+      if (answer.length <= MAX_SHORT_ANSWER_LENGTH) {
+        answers.push(answer);
+      }
     }
   }
   return answers;
@@ -224,6 +234,7 @@ function optionIndex(value, options) {
 
 function parseQuestions(lines) {
   const questions = [];
+  let skippedOpenQuestions = 0;
   let current = null;
   let currentStart = -1;
 
@@ -252,7 +263,22 @@ function parseQuestions(lines) {
         const answers = parseShortAnswerAnswers(blockLines, 0);
         if (answers.length > 0) current.expectedAnswers = answers;
       }
-      questions.push(current);
+
+      // Skip Open Questions: questions with no structured answer content.
+      // An Open Question is a free-text descriptive question with no MCQ options,
+      // no True/False answer, no matching pairs, no gaps, and no short-answer answers.
+      let hasContent = false;
+      if (current.type === "mcq" && current.options.length > 0) hasContent = true;
+      else if (current.type === "true_false" && Number.isInteger(current.correctIndex)) hasContent = true;
+      else if (current.type === "matching" && current.matchingPairs.length > 0) hasContent = true;
+      else if (current.type === "fill_in_gaps" && current.gaps.length > 0) hasContent = true;
+      else if (current.type === "short_answer" && current.expectedAnswers.length > 0) hasContent = true;
+
+      if (hasContent) {
+        questions.push(current);
+      } else {
+        skippedOpenQuestions++;
+      }
     }
     current = null;
     currentStart = -1;
@@ -317,7 +343,7 @@ function parseQuestions(lines) {
     if (points && current) current.points = Math.max(1, parseInt(points[1], 10));
   }
   close();
-  return questions;
+  return { questions, skippedOpenQuestions };
 }
 
 function columnForOption(header) {
@@ -461,7 +487,14 @@ async function parseTestFile(file) {
   const extracted = await extract(file);
   if (extracted.json) return fromJson(extracted.json);
   const lines = String(extracted.text || "").split(/\r?\n/);
-  return finalize(extracted.rows ? parseTable(extracted.rows) : parseQuestions(lines));
+  if (extracted.rows) {
+    const questions = parseTable(extracted.rows);
+    const result = finalize(questions);
+    return { ...result, skippedOpenQuestions: 0 };
+  }
+  const { questions, skippedOpenQuestions } = parseQuestions(lines);
+  const result = finalize(questions);
+  return { ...result, skippedOpenQuestions };
 }
 
 module.exports = { parseTestFile, extract, parseTable, parseQuestions };

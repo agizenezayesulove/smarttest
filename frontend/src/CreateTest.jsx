@@ -195,10 +195,12 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
       const data = await uploadApi("/api/tests/upload", file);
       const loaded = data.test;
       const extracted = loaded.questions && loaded.questions.length ? loaded.questions : [];
+      const skipped = data.skippedOpenQuestions || 0;
       if (extracted.length === 0) {
         setUploadStage("idle");
-        setUploadNotice({ type: "err", text: "No questions could be extracted from this file." });
-        return onToast("No questions found in the uploaded file.", "err");
+        const skipMsg = skipped > 0 ? ` (${skipped} open question(s) skipped)` : "";
+        setUploadNotice({ type: "err", text: `No supported questions could be extracted from this file.${skipMsg}` });
+        return onToast(`No supported questions found in the uploaded file.${skipMsg}`, "err");
       }
       // Instantly autofill extracted questions into the existing question builder.
       change(previous => ({
@@ -207,8 +209,9 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
       }));
       setExtractedCount(extracted.length);
       setUploadStage("success");
-      setUploadNotice({ type: "ok", text: `Successfully extracted and autofilled ${extracted.length} question(s).` });
-      onToast(`Successfully extracted and autofilled ${extracted.length} question(s).`);
+      const skipMsg = skipped > 0 ? ` (${skipped} open question(s) skipped)` : "";
+      setUploadNotice({ type: "ok", text: `Successfully extracted and autofilled ${extracted.length} question(s).${skipMsg}` });
+      onToast(`Successfully extracted and autofilled ${extracted.length} question(s).${skipMsg}`);
     } catch (e) {
       setUploadStage("idle");
       setUploadNotice({ type: "err", text: e.message || "Unable to read this file." });
