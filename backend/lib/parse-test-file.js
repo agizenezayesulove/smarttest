@@ -73,6 +73,148 @@ function letterIndex(value) {
   return index - 1;
 }
 
+// Split a line into True/False answer tokens.
+// Recognizes "True", "False", "T", "F" and case variations.
+function splitTrueFalse(value) {
+  const text = String(value || "").trim();
+  const upper = text.toUpperCase();
+  if (/^(TRUE|T)$/.test(upper)) return 0;
+  if (/^(FALSE|F)$/.test(upper)) return 1;
+  return -1;
+}
+
+// Detect whether a block has lettered MCQ options (A. B. C. ...).
+function hasLetteredOptions(lines, startIndex) {
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    if (/^\s*[A-Za-z]{1,2}[.)]\s/.test(line)) return true;
+  }
+  return false;
+}
+
+// Detect whether a question block looks like True/False.
+// A True/False question has no lettered options and its answer is "True"/"False".
+function isTrueFalseBlock(lines, startIndex) {
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    // Stop at the next numbered question.
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    // An explicit True/False answer confirms the type.
+    if (/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(true|false|t|f)\b/i.test(line)) {
+      return true;
+    }
+    // If we see lettered options, it is not True/False.
+    if (/^\s*[A-Za-z]{1,2}[.)]\s/.test(line)) return false;
+  }
+  return false;
+}
+
+// Detect whether a question block looks like Matching.
+// Matching questions use "Match", "Column", or pair patterns like "A-1", "1-A", "HTML - Structures pages".
+function isMatchingBlock(lines, startIndex) {
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    if (/match|column|pair/i.test(line)) return true;
+    // Pair pattern: "A - 1" or "1 - A" or "HTML - Structures web pages"
+    if (/^.{1,60}\s*[-–—]\s*.{1,60}\s*$/.test(line)) return true;
+  }
+  return false;
+}
+
+// Detect whether a question block contains Fill in the Gaps placeholders.
+// Placeholders are runs of underscores: "_____" or "______".
+function isFillInGapsBlock(questionText, lines, startIndex) {
+  // Check the question text itself first (placeholders are usually inline).
+  if (/_{5,}/.test(questionText)) return true;
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    if (/_{5,}/.test(line)) return true;
+  }
+  return false;
+}
+
+// Parse matching pairs from a block.
+// Looks for lines like "HTML - Structures web pages" or "A - 1".
+function parseMatchingLines(lines, startIndex) {
+  const pairs = [];
+  const pairPattern = /^(.{1,80}?)\s*[-–—]\s*(.{1,80}?)\s*$/;
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    if (/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]/i.test(line)) continue;
+    if (/^\s*(?:points?|marks?)\s*[:\-]/i.test(line)) continue;
+    const m = line.match(pairPattern);
+    if (m) {
+      pairs.push({ left: m[1].trim(), right: m[2].trim(), matchIndex: -1 });
+    }
+  }
+  return pairs;
+}
+
+// Parse fill-in-gaps from a block.
+// Splits the question text on placeholder runs and collects expected answers
+// from following "Answer:" lines (one answer per gap, comma-separated).
+function parseFillInGaps(lines, startIndex, questionText) {
+  const gaps = [];
+  const placeholderPattern = /_{5,}/g;
+  let match;
+  let lastIndex = 0;
+  while ((match = placeholderPattern.exec(questionText)) !== null) {
+    gaps.push({ text: questionText.slice(lastIndex, match.index), answers: [], points: 1 });
+    lastIndex = match.index + match[0].length;
+  }
+  gaps.push({ text: questionText.slice(lastIndex), answers: [], points: 1 });
+
+  // Collect answers from "Answer:" lines after this question.
+  let gapIdx = 0;
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    const answerLine = line.match(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(.+)$/i);
+    if (answerLine && gapIdx < gaps.length) {
+      const answers = answerLine[1].split(",").map(a => a.trim()).filter(Boolean);
+      gaps[gapIdx].answers = answers;
+      gapIdx++;
+    }
+  }
+  return gaps;
+}
+
+// Parse short answer expected answers from "Answer:" lines.
+function parseShortAnswerAnswers(lines, startIndex) {
+  const answers = [];
+  for (let k = startIndex; k < lines.length; k++) {
+    const line = String(lines[k] || "").trim();
+    if (!line) continue;
+    if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
+    const answerLine = line.match(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(.+)$/i);
+    if (answerLine) {
+      answers.push(answerLine[1].trim());
+    }
+  }
+  return answers;
+}
+
+// Detect question type for a block starting at startIndex.
+// Priority: MCQ > True/False > Matching > Fill in Gaps > Short Answer.
+// Returns one of: "mcq", "true_false", "matching", "fill_in_gaps", "short_answer".
+function detectQuestionType(lines, startIndex, questionText) {
+  if (hasLetteredOptions(lines, startIndex)) return "mcq";
+  if (isTrueFalseBlock(lines, startIndex)) return "true_false";
+  if (isMatchingBlock(lines, startIndex)) return "matching";
+  if (isFillInGapsBlock(questionText, lines, startIndex)) return "fill_in_gaps";
+  return "short_answer";
+}
+
 function optionIndex(value, options) {
   const index = letterIndex(value);
   if (index >= 0 && index < options.length) return index;
@@ -83,26 +225,66 @@ function optionIndex(value, options) {
 function parseQuestions(lines) {
   const questions = [];
   let current = null;
+  let currentStart = -1;
 
   function close() {
-    if (current) questions.push(current);
+    if (current) {
+      // Finalize type-specific parsing based on the lines after the question text.
+      const blockLines = lines.slice(currentStart + 1);
+      if (current.type === "true_false") {
+        // Answer line determines correctIndex: 0=True, 1=False.
+        for (const line of blockLines) {
+          const trimmed = String(line || "").trim();
+          if (!trimmed) continue;
+          if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(trimmed)) break;
+          const tf = splitTrueFalse(
+            trimmed.replace(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*/i, "")
+          );
+          if (tf >= 0) current.correctIndex = tf;
+        }
+      } else if (current.type === "matching") {
+        const pairs = parseMatchingLines(blockLines, 0);
+        if (pairs.length >= 2) current.matchingPairs = pairs;
+      } else if (current.type === "fill_in_gaps") {
+        const gaps = parseFillInGaps(blockLines, 0, current.text);
+        if (gaps.length > 0) current.gaps = gaps;
+      } else if (current.type === "short_answer") {
+        const answers = parseShortAnswerAnswers(blockLines, 0);
+        if (answers.length > 0) current.expectedAnswers = answers;
+      }
+      questions.push(current);
+    }
     current = null;
+    currentStart = -1;
   }
 
-  for (const raw of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     const line = String(raw || "").trim();
     if (!line) continue;
 
     const question = line.match(/^\s*(?:Q\s*)?(\d+)[.)]\s+(.+)$/i);
     if (question) {
       close();
-      current = { text: question[2].trim(), options: [], correctIndex: 0, points: 1, star: -1 };
+      current = {
+        text: question[2].trim(),
+        type: detectQuestionType(lines, i + 1, question[2].trim()),
+        options: [],
+        correctIndex: 0,
+        points: 1,
+        star: -1,
+        matchingPairs: [],
+        gaps: [],
+        expectedAnswers: [],
+        markingGuide: ""
+      };
+      currentStart = i;
       continue;
     }
 
     // Two-column layout: multiple options side by side on one line,
     // e.g. "A. Option A   B. Option B   C. Option C   D. Option D"
-    if (current) {
+    if (current && current.type === "mcq") {
       const multi = splitOptions(line);
       if (multi.length >= 2) {
         for (const part of multi) {
@@ -116,7 +298,7 @@ function parseQuestions(lines) {
     }
 
     const option = line.match(/^\s*(\*?\s*)([A-Za-z]+)[.)]\s+(.+)$/);
-    if (option && current) {
+    if (option && current && current.type === "mcq") {
       const index = letterIndex(option[2]);
       if (index >= 0 && index < 100) {
         current.options[index] = option[3].trim();
@@ -126,7 +308,7 @@ function parseQuestions(lines) {
     }
 
     const answer = line.match(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(.+)$/i);
-    if (answer && current) {
+    if (answer && current && current.type === "mcq") {
       current.correctIndex = optionIndex(answer[1], current.options);
       continue;
     }
@@ -186,21 +368,83 @@ function finalize(rawQuestions) {
   const questions = [];
   for (const raw of rawQuestions || []) {
     if (!raw.text) continue;
-    const pairs = (raw.options || [])
-      .map((text, index) => ({
-        text: String(text || "").trim(),
-        correct: index === raw.correctIndex || index === raw.star
-      }))
-      .filter((pair) => pair.text);
-    if (pairs.length < 2) continue;
-    let correctIndex = pairs.findIndex((pair) => pair.correct);
-    if (correctIndex < 0) correctIndex = 0;
-    questions.push({
-      text: raw.text,
-      options: pairs.map((pair) => pair.text),
-      correctIndex: correctIndex,
-      points: Math.max(1, Number(raw.points) || 1)
-    });
+    const type = String(raw.type || "mcq");
+
+    if (type === "mcq") {
+      const pairs = (raw.options || [])
+        .map((text, index) => ({
+          text: String(text || "").trim(),
+          correct: index === raw.correctIndex || index === raw.star
+        }))
+        .filter((pair) => pair.text);
+      if (pairs.length < 2) continue;
+      let correctIndex = pairs.findIndex((pair) => pair.correct);
+      if (correctIndex < 0) correctIndex = 0;
+      questions.push({
+        type: "mcq",
+        text: raw.text,
+        options: pairs.map((pair) => pair.text),
+        correctIndex: correctIndex,
+        points: Math.max(1, Number(raw.points) || 1),
+        explanation: String(raw.explanation || "").trim()
+      });
+    } else if (type === "true_false") {
+      questions.push({
+        type: "true_false",
+        text: raw.text,
+        options: ["True", "False"],
+        correctIndex: Number.isInteger(raw.correctIndex) && raw.correctIndex >= 0 && raw.correctIndex <= 1 ? raw.correctIndex : 0,
+        points: Math.max(1, Number(raw.points) || 1),
+        explanation: String(raw.explanation || "").trim()
+      });
+    } else if (type === "matching") {
+      const pairs = Array.isArray(raw.matchingPairs) ? raw.matchingPairs : [];
+      const validPairs = pairs.filter(p => p.left && p.right);
+      if (validPairs.length < 2) continue;
+      questions.push({
+        type: "matching",
+        text: raw.text,
+        options: [],
+        correctIndex: 0,
+        points: Math.max(1, Number(raw.points) || 1),
+        matchingPairs: validPairs.map(p => ({
+          left: String(p.left || "").trim(),
+          right: String(p.right || "").trim(),
+          matchIndex: Number.isInteger(p.matchIndex) && p.matchIndex >= 0 ? p.matchIndex : -1
+        })),
+        explanation: String(raw.explanation || "").trim()
+      });
+    } else if (type === "fill_in_gaps") {
+      const gaps = Array.isArray(raw.gaps) ? raw.gaps : [];
+      const validGaps = gaps.filter(g => g.text && g.answers && g.answers.length > 0);
+      if (validGaps.length < 1) continue;
+      questions.push({
+        type: "fill_in_gaps",
+        text: raw.text,
+        options: [],
+        correctIndex: 0,
+        points: Math.max(1, Number(raw.points) || 1),
+        gaps: validGaps.map(g => ({
+          text: String(g.text || "").trim(),
+          answers: Array.isArray(g.answers) ? g.answers.map(a => String(a || "").trim()).filter(Boolean) : [],
+          points: Math.max(1, Number(g.points) || 1)
+        })),
+        explanation: String(raw.explanation || "").trim()
+      });
+    } else if (type === "short_answer") {
+      const expected = Array.isArray(raw.expectedAnswers) ? raw.expectedAnswers : [];
+      if (expected.length < 1) continue;
+      questions.push({
+        type: "short_answer",
+        text: raw.text,
+        options: [],
+        correctIndex: 0,
+        points: Math.max(1, Number(raw.points) || 1),
+        expectedAnswers: expected.map(a => String(a || "").trim()).filter(Boolean),
+        markingGuide: String(raw.markingGuide || "").trim(),
+        explanation: String(raw.explanation || "").trim()
+      });
+    }
   }
   if (!questions.length) {
     throw new Error("No questions found. Use 'Q1. Question' followed by A) B) C) ... lines.");
