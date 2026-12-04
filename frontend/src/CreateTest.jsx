@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 
 export function blankQuestion() {
-  return { text: "", options: ["", "", "", ""], correctIndex: 0, points: 1 };
+  return { type: "mcq", text: "", options: ["", "", "", ""], correctIndex: 0, points: 1 };
 }
 
 export function blankAntiCheating() {
@@ -66,14 +66,41 @@ export function draftProblems(draft) {
   if (!(Number(draft.durationMinutes) > 0)) problems.push("Duration must be at least 1 minute.");
   if (!draft.questions || !draft.questions.length) problems.push("Add at least one question.");
   (draft.questions || []).forEach((q, i) => {
-    const options = q.options || [];
+    const type = String(q.type || "mcq");
     if (!String(q.text || "").trim()) problems.push(`Question ${i + 1}: text is required.`);
-    if (options.length < 2) problems.push(`Question ${i + 1}: add at least 2 options.`);
-    if (options.some(option => !String(option || "").trim())) problems.push(`Question ${i + 1}: fill every option.`);
-    if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= options.length) {
-      problems.push(`Question ${i + 1}: choose the correct answer.`);
-    }
     if (!(Number(q.points) > 0)) problems.push(`Question ${i + 1}: points must be at least 1.`);
+
+    if (type === "mcq") {
+      const options = q.options || [];
+      if (options.length < 2) problems.push(`Question ${i + 1}: add at least 2 options.`);
+      if (options.some(option => !String(option || "").trim())) problems.push(`Question ${i + 1}: fill every option.`);
+      if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= options.length) {
+        problems.push(`Question ${i + 1}: choose the correct answer.`);
+      }
+    } else if (type === "true_false") {
+      if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 1) {
+        problems.push(`Question ${i + 1}: select True or False.`);
+      }
+    } else if (type === "matching") {
+      const pairs = Array.isArray(q.matchingPairs) ? q.matchingPairs : [];
+      if (pairs.length < 2) problems.push(`Question ${i + 1}: add at least 2 matching pairs.`);
+      if (pairs.some(p => !p.left || !p.right)) problems.push(`Question ${i + 1}: fill every matching pair.`);
+      const lefts = pairs.map(p => p.left);
+      const rights = pairs.map(p => p.right);
+      if (new Set(lefts).size !== lefts.length || new Set(rights).size !== rights.length) {
+        problems.push(`Question ${i + 1}: matching items must be unique.`);
+      }
+    } else if (type === "fill_in_gaps") {
+      const gaps = Array.isArray(q.gaps) ? q.gaps : [];
+      if (gaps.length < 1) problems.push(`Question ${i + 1}: add at least one gap.`);
+      if (gaps.some(g => !g.text || !g.answers || g.answers.length < 1)) {
+        problems.push(`Question ${i + 1}: every gap needs text and at least one answer.`);
+      }
+    } else if (type === "short_answer") {
+      const expected = Array.isArray(q.expectedAnswers) ? q.expectedAnswers : [];
+      if (expected.length < 1) problems.push(`Question ${i + 1}: add at least one expected answer.`);
+      if (!q.markingGuide) problems.push(`Question ${i + 1}: marking guide is required.`);
+    }
   });
   return problems;
 }
@@ -635,21 +662,18 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
 
         <div className="ct-question-list">
           {draft.questions.map((q, i) => {
+            const type = String(q.type || "mcq");
             const textIssue = problems.includes(`Question ${i + 1}: text is required.`) ? "Question text is required." : "";
-            const optionIssues = problems.filter(problem =>
-              problem.startsWith(`Question ${i + 1}: add at least 2 options.`) ||
-              problem.startsWith(`Question ${i + 1}: fill every option.`)
-            );
-            const correctIssue = problems.includes(`Question ${i + 1}: choose the correct answer.`) ? "Choose the correct answer." : "";
             const pointsIssue = problems.includes(`Question ${i + 1}: points must be at least 1.`) ? "Points must be at least 1." : "";
+            const typeSpecificIssue = problems.filter(p => p.startsWith(`Question ${i + 1}:`) && !p.includes("text is required") && !p.includes("points must be at least 1"));
 
             return (
-              <article className={`ct-question${textIssue || optionIssues.length || correctIssue || pointsIssue ? " has-error" : ""}`} key={i}>
+              <article className={`ct-question${textIssue || pointsIssue || typeSpecificIssue.length > 0 ? " has-error" : ""}`} key={i}>
                 <div className="ct-question-top">
                   <span className="ct-question-badge" aria-hidden="true">Q{i + 1}</span>
                   <div className="ct-question-meta">
                     <strong>Question {i + 1}</strong>
-                    <span>{q.options.length} options · {Number(q.points) > 0 ? Number(q.points) : 0} points</span>
+                    <span>{Number(q.points) > 0 ? Number(q.points) : 0} points</span>
                   </div>
                   <button
                     type="button"
@@ -659,6 +683,48 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
                     <Trash2 size={14} aria-hidden="true" /> Delete
                   </button>
                 </div>
+
+                <Field id={`ctQType${i}`} label="Question type">
+                  <select
+                    id={`ctQType${i}`}
+                    className="ct-input"
+                    value={type}
+                    onChange={(e) => {
+                      const newType = e.target.value;
+                      change(d => {
+                        const qq = d.questions[i];
+                        qq.type = newType;
+                        if (newType === "mcq") {
+                          if (!qq.options || qq.options.length === 0) qq.options = ["", "", "", ""];
+                          if (!Number.isInteger(qq.correctIndex) || qq.correctIndex < 0 || qq.correctIndex >= qq.options.length) qq.correctIndex = 0;
+                        } else if (newType === "true_false") {
+                          qq.options = ["True", "False"];
+                          if (!Number.isInteger(qq.correctIndex) || qq.correctIndex < 0 || qq.correctIndex > 1) qq.correctIndex = 0;
+                        } else if (newType === "matching") {
+                          if (!qq.matchingPairs || qq.matchingPairs.length === 0) {
+                            qq.matchingPairs = [
+                              { left: "", right: "", matchIndex: -1 },
+                              { left: "", right: "", matchIndex: -1 }
+                            ];
+                          }
+                        } else if (newType === "fill_in_gaps") {
+                          if (!qq.gaps || qq.gaps.length === 0) {
+                            qq.gaps = [{ text: "", answers: [""], points: 1 }];
+                          }
+                        } else if (newType === "short_answer") {
+                          if (!qq.expectedAnswers) qq.expectedAnswers = [""];
+                          if (!qq.markingGuide) qq.markingGuide = "";
+                        }
+                      });
+                    }}
+                  >
+                    <option value="mcq">Multiple Choice</option>
+                    <option value="true_false">True / False</option>
+                    <option value="matching">Matching</option>
+                    <option value="fill_in_gaps">Fill in the Gaps</option>
+                    <option value="short_answer">Short Answer</option>
+                  </select>
+                </Field>
 
                 <Field id={`ctQText${i}`} label="Question text" error={textIssue}>
                   <input
@@ -671,60 +737,267 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
                   />
                 </Field>
 
-                <div className="ct-options-head">
-                  <strong>Answer options</strong>
-                  <span>Click the circle to mark the correct answer</span>
-                </div>
-
-                <div className="ct-options">
-                  {q.options.map((option, j) => (
-                    <div className={`ct-option${q.correctIndex === j ? " is-correct" : ""}`} key={j}>
-                      <input
-                        type="radio"
-                        id={`ctQCorrect${i}_${j}`}
-                        name={"correct-" + i}
-                        aria-label={"Mark " + letter(j) + " as the correct answer"}
-                        checked={q.correctIndex === j}
-                        onChange={() => change(d => { d.questions[i].correctIndex = j; })}
-                      />
-                      <label className="ct-option-letter" htmlFor={`ctQCorrect${i}_${j}`}>{letter(j)}</label>
-                      <input
-                        className="ct-option-input"
-                        value={option}
-                        onChange={(e) => change(d => { d.questions[i].options[j] = e.target.value; })}
-                        placeholder={"Option " + letter(j)}
-                      />
-                      {q.correctIndex === j && (
-                        <span className="ct-correct-tag"><CheckCircle2 size={13} aria-hidden="true" /> Correct answer</span>
-                      )}
-                      {q.options.length > 2 && (
-                        <button
-                          type="button"
-                          className="ct-option-remove"
-                          aria-label={"Remove option " + letter(j)}
-                          onClick={() => removeOption(i, j)}
-                        >
-                          <Trash2 size={13} aria-hidden="true" />
-                        </button>
-                      )}
+                {type === "mcq" && (
+                  <>
+                    <div className="ct-options-head">
+                      <strong>Answer options</strong>
+                      <span>Click the circle to mark the correct answer</span>
                     </div>
-                  ))}
-                </div>
-
-                {optionIssues.length > 0 && (
-                  <p className="ct-field-error"><AlertCircle size={13} aria-hidden="true" /> {optionIssues.join(" ")}</p>
+                    <div className="ct-options">
+                      {(q.options || []).map((option, j) => (
+                        <div className={`ct-option${q.correctIndex === j ? " is-correct" : ""}`} key={j}>
+                          <input
+                            type="radio"
+                            id={`ctQCorrect${i}_${j}`}
+                            name={"correct-" + i}
+                            aria-label={"Mark " + letter(j) + " as the correct answer"}
+                            checked={q.correctIndex === j}
+                            onChange={() => change(d => { d.questions[i].correctIndex = j; })}
+                          />
+                          <label className="ct-option-letter" htmlFor={`ctQCorrect${i}_${j}`}>{letter(j)}</label>
+                          <input
+                            className="ct-option-input"
+                            value={option}
+                            onChange={(e) => change(d => { d.questions[i].options[j] = e.target.value; })}
+                            placeholder={"Option " + letter(j)}
+                          />
+                          {q.correctIndex === j && (
+                            <span className="ct-correct-tag"><CheckCircle2 size={13} aria-hidden="true" /> Correct answer</span>
+                          )}
+                          {(q.options || []).length > 2 && (
+                            <button
+                              type="button"
+                              className="ct-option-remove"
+                              aria-label={"Remove option " + letter(j)}
+                              onClick={() => removeOption(i, j)}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="ct-add-option"
+                      onClick={() => change(d => { d.questions[i].options.push(""); })}
+                    >
+                      <Plus size={14} aria-hidden="true" /> Add option
+                    </button>
+                  </>
                 )}
-                {correctIssue && (
-                  <p className="ct-field-error"><AlertCircle size={13} aria-hidden="true" /> {correctIssue}</p>
+
+                {type === "true_false" && (
+                  <>
+                    <div className="ct-options-head">
+                      <strong>Correct answer</strong>
+                      <span>Select whether the statement is True or False</span>
+                    </div>
+                    <div className="ct-options">
+                      {["True", "False"].map((opt, j) => (
+                        <div className={`ct-option${q.correctIndex === j ? " is-correct" : ""}`} key={j}>
+                          <input
+                            type="radio"
+                            id={`ctQCorrect${i}_${j}`}
+                            name={"correct-" + i}
+                            aria-label={"Mark " + opt + " as the correct answer"}
+                            checked={q.correctIndex === j}
+                            onChange={() => change(d => { d.questions[i].correctIndex = j; })}
+                          />
+                          <label className="ct-option-letter" htmlFor={`ctQCorrect${i}_${j}`}>{opt}</label>
+                        </div>
+                      ))}
+                    </div>
+                  </>
                 )}
 
-                <button
-                  type="button"
-                  className="ct-add-option"
-                  onClick={() => change(d => { d.questions[i].options.push(""); })}
-                >
-                  <Plus size={14} aria-hidden="true" /> Add option
-                </button>
+                {type === "matching" && (
+                  <>
+                    <div className="ct-options-head">
+                      <strong>Matching pairs</strong>
+                      <span>Match items in Column A to items in Column B</span>
+                    </div>
+                    <div className="ct-matching">
+                      {(q.matchingPairs || []).map((pair, pIdx) => (
+                        <div className="ct-matching-row" key={pIdx}>
+                          <div className="ct-matching-col">
+                            <label>Column A</label>
+                            <input
+                              className="ct-input"
+                              value={pair.left}
+                              onChange={(e) => change(d => { d.questions[i].matchingPairs[pIdx].left = e.target.value; })}
+                              placeholder="Item A"
+                            />
+                          </div>
+                          <div className="ct-matching-col">
+                            <label>Column B</label>
+                            <input
+                              className="ct-input"
+                              value={pair.right}
+                              onChange={(e) => change(d => { d.questions[i].matchingPairs[pIdx].right = e.target.value; })}
+                              placeholder="Item B"
+                            />
+                          </div>
+                          <div className="ct-matching-match">
+                            <label>Matches</label>
+                            <select
+                              className="ct-input"
+                              value={pair.matchIndex >= 0 ? pair.matchIndex : 0}
+                              onChange={(e) => change(d => { d.questions[i].matchingPairs[pIdx].matchIndex = Number(e.target.value); })}
+                            >
+                              {(q.matchingPairs || []).map((_, mIdx) => (
+                                <option key={mIdx} value={mIdx}>{mIdx + 1}</option>
+                              ))}
+                            </select>
+                          </div>
+                          {(q.matchingPairs || []).length > 2 && (
+                            <button
+                              type="button"
+                              className="ct-option-remove"
+                              onClick={() => change(d => { d.questions[i].matchingPairs.splice(pIdx, 1); })}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="ct-add-option"
+                        onClick={() => change(d => { d.questions[i].matchingPairs.push({ left: "", right: "", matchIndex: -1 }); })}
+                      >
+                        <Plus size={14} aria-hidden="true" /> Add pair
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {type === "fill_in_gaps" && (
+                  <>
+                    <div className="ct-options-head">
+                      <strong>Gaps</strong>
+                      <span>Enter the sentence with gaps. Each gap needs at least one accepted answer.</span>
+                    </div>
+                    <div className="ct-gaps">
+                      {(q.gaps || []).map((gap, gIdx) => (
+                        <div className="ct-gap-row" key={gIdx}>
+                          <div className="ct-gap-text">
+                            <label>Gap text</label>
+                            <input
+                              className="ct-input"
+                              value={gap.text}
+                              onChange={(e) => change(d => { d.questions[i].gaps[gIdx].text = e.target.value; })}
+                              placeholder="Enter gap text..."
+                            />
+                          </div>
+                          <div className="ct-gap-answers">
+                            <label>Accepted answers</label>
+                            {(gap.answers || []).map((ans, aIdx) => (
+                              <div className="ct-answer-row" key={aIdx}>
+                                <input
+                                  className="ct-input"
+                                  value={ans}
+                                  onChange={(e) => change(d => { d.questions[i].gaps[gIdx].answers[aIdx] = e.target.value; })}
+                                  placeholder="Accepted answer"
+                                />
+                                {(gap.answers || []).length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="ct-option-remove"
+                                    onClick={() => change(d => { d.questions[i].gaps[gIdx].answers.splice(aIdx, 1); })}
+                                  >
+                                    <Trash2 size={13} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              className="ct-add-option"
+                              onClick={() => change(d => { d.questions[i].gaps[gIdx].answers.push(""); })}
+                              style={{ marginTop: 4 }}
+                            >
+                              <Plus size={12} aria-hidden="true" /> Add answer
+                            </button>
+                          </div>
+                          <div className="ct-gap-points">
+                            <label>Points</label>
+                            <input
+                              className="ct-input ct-points-input"
+                              type="number"
+                              min="1"
+                              value={gap.points}
+                              onChange={(e) => change(d => { d.questions[i].gaps[gIdx].points = Number(e.target.value) || 1; })}
+                            />
+                          </div>
+                          {(q.gaps || []).length > 1 && (
+                            <button
+                              type="button"
+                              className="ct-option-remove"
+                              onClick={() => change(d => { d.questions[i].gaps.splice(gIdx, 1); })}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="ct-add-option"
+                        onClick={() => change(d => { d.questions[i].gaps.push({ text: "", answers: [""], points: 1 }); })}
+                      >
+                        <Plus size={14} aria-hidden="true" /> Add gap
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {type === "short_answer" && (
+                  <>
+                    <div className="ct-options-head">
+                      <strong>Expected answers</strong>
+                      <span>Enter acceptable answers (case-insensitive)</span>
+                    </div>
+                    <div className="ct-short-answers">
+                      {(q.expectedAnswers || []).map((ans, aIdx) => (
+                        <div className="ct-answer-row" key={aIdx}>
+                          <input
+                            className="ct-input"
+                            value={ans}
+                            onChange={(e) => change(d => { d.questions[i].expectedAnswers[aIdx] = e.target.value; })}
+                            placeholder="Expected answer"
+                          />
+                          {(q.expectedAnswers || []).length > 1 && (
+                            <button
+                              type="button"
+                              className="ct-option-remove"
+                              onClick={() => change(d => { d.questions[i].expectedAnswers.splice(aIdx, 1); })}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="ct-add-option"
+                        onClick={() => change(d => { d.questions[i].expectedAnswers.push(""); })}
+                      >
+                        <Plus size={14} aria-hidden="true" /> Add answer
+                      </button>
+                    </div>
+                    <Field id={`ctQMarking${i}`} label="Marking guide">
+                      <textarea
+                        id={`ctQMarking${i}`}
+                        className="ct-input"
+                        rows={2}
+                        value={q.markingGuide}
+                        onChange={(e) => change(d => { d.questions[i].markingGuide = e.target.value; })}
+                        placeholder="Guidance for manual grading..."
+                      />
+                    </Field>
+                  </>
+                )}
 
                 <div className="ct-question-footer">
                   <label htmlFor={`ctQPoints${i}`}>Points for this question</label>
@@ -743,6 +1016,9 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
                 </div>
                 {pointsIssue && (
                   <p className="ct-field-error"><AlertCircle size={13} aria-hidden="true" /> {pointsIssue}</p>
+                )}
+                {typeSpecificIssue.length > 0 && (
+                  <p className="ct-field-error"><AlertCircle size={13} aria-hidden="true" /> {typeSpecificIssue.join(" ")}</p>
                 )}
               </article>
             );

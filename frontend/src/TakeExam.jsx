@@ -65,7 +65,13 @@ export default function TakeExam({ test, onCancel, onSubmit, onAutoCancel }) {
   const watchesProctor = !monitored && policy.requireCamera && policy.requireMicrophone && !policy.allowCameraOnly;
 
   const [seconds, setSeconds] = useState(totalSeconds);
-  const [answers, setAnswers] = useState(Array(test.questions.length).fill(-1));
+  const [answers, setAnswers] = useState(test.questions.map(q => {
+    const type = String(q.type || "mcq");
+    if (type === "matching") return (q.matchingPairs || []).map(() => -1);
+    if (type === "fill_in_gaps") return (q.gaps || []).map(() => "");
+    if (type === "short_answer") return "";
+    return -1;
+  }));
   const [finished, setFinished] = useState(false);
   const [security, setSecurity] = useState(needsDeviceCheck ? "pending" : "ready");
   const [securityError, setSecurityError] = useState("");
@@ -787,29 +793,131 @@ export default function TakeExam({ test, onCancel, onSubmit, onAutoCancel }) {
         className={`question-list${questionCopyDisabled ? " no-question-copy" : ""}`}
         ref={questionsRef}
       >
-        {test.questions.map((q, i) => (
-          <div className="q-block" key={i}>
-            <div className="qtitle">
-              {i + 1}. {q.text} <span className="badge">{q.points} pt{q.points > 1 ? "s" : ""}</span>
+        {test.questions.map((q, i) => {
+          const type = String(q.type || "mcq");
+          return (
+            <div className={`q-block q-type-${type}`} key={i}>
+              <div className="qtitle">
+                {i + 1}. {q.text} <span className="badge">{q.points} pt{q.points > 1 ? "s" : ""}</span>
+              </div>
+
+              {type === "mcq" && (
+                <div className="q-options">
+                  {(q.options || []).map((option, j) => (
+                    <label className="opt" key={j}>
+                      <input
+                        type="radio"
+                        name={"q-" + i}
+                        aria-label={letter(j) + ". " + option}
+                        checked={answers[i] === j}
+                        onChange={() => {
+                          const next = [...answers];
+                          next[i] = j;
+                          setAnswers(next);
+                        }}
+                      />
+                      <span>{letter(j)}. {option}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {type === "true_false" && (
+                <div className="q-options">
+                  {["True", "False"].map((opt, j) => (
+                    <label className="opt" key={j}>
+                      <input
+                        type="radio"
+                        name={"q-" + i}
+                        aria-label={opt}
+                        checked={answers[i] === j}
+                        onChange={() => {
+                          const next = [...answers];
+                          next[i] = j;
+                          setAnswers(next);
+                        }}
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {type === "matching" && (
+                <div className="q-matching">
+                  <div className="q-matching-col">
+                    <strong>Column A</strong>
+                    {(q.matchingPairs || []).map((pair, pIdx) => (
+                      <div className="q-matching-item" key={pIdx}>
+                        <span>{pair.left}</span>
+                        <select
+                          className="q-match-select"
+                          value={answers[i] && answers[i][pIdx] >= 0 ? answers[i][pIdx] : 0}
+                          onChange={(e) => {
+                            const next = [...answers];
+                            if (!Array.isArray(next[i])) next[i] = [];
+                            next[i][pIdx] = Number(e.target.value);
+                            setAnswers(next);
+                          }}
+                        >
+                          {(q.matchingPairs || []).map((_, mIdx) => (
+                            <option key={mIdx} value={mIdx}>{mIdx + 1}</option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="q-matching-col">
+                    <strong>Column B</strong>
+                    {(q.matchingPairs || []).map((pair, pIdx) => (
+                      <div className="q-matching-item" key={pIdx}>
+                        <span>{pair.right}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {type === "fill_in_gaps" && (
+                <div className="q-fill-gaps">
+                  {(q.gaps || []).map((gap, gIdx) => (
+                    <div className="q-gap" key={gIdx}>
+                      <input
+                        type="text"
+                        className="q-gap-input"
+                        value={(answers[i] && answers[i][gIdx]) || ""}
+                        onChange={(e) => {
+                          const next = [...answers];
+                          if (!Array.isArray(next[i])) next[i] = [];
+                          next[i][gIdx] = e.target.value;
+                          setAnswers(next);
+                        }}
+                        placeholder="Answer"
+                      />
+                      <span className="q-gap-text">{gap.text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {type === "short_answer" && (
+                <div className="q-short-answer">
+                  <textarea
+                    className="q-short-textarea"
+                    value={(answers[i] || "")}
+                    onChange={(e) => {
+                      const next = [...answers];
+                      next[i] = e.target.value;
+                      setAnswers(next);
+                    }}
+                    placeholder="Type your answer..."
+                    rows={3}
+                  />
+                </div>
+              )}
             </div>
-            {q.options.map((option, j) => (
-              <label className="opt" key={j}>
-                <input
-                  type="radio"
-                  name={"q-" + i}
-                  aria-label={letter(j) + ". " + option}
-                  checked={answers[i] === j}
-                  onChange={() => {
-                    const next = [...answers];
-                    next[i] = j;
-                    setAnswers(next);
-                  }}
-                />
-                <span>{letter(j)}. {option}</span>
-              </label>
-            ))}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="form-actions">

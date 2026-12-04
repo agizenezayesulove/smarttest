@@ -2,9 +2,22 @@ const mongoose = require("mongoose");
 
 const questionSchema = new mongoose.Schema({
   text: { type: String, required: true },
-  options: { type: [String], required: true, validate: v => v.length >= 2 },
-  correctIndex: { type: Number, required: true, min: 0 },
-  points: { type: Number, required: true, min: 1, default: 1 }
+  // Question type: "mcq" (default, backward compatible), "true_false",
+  // "matching", "fill_in_gaps", "short_answer".
+  type: { type: String, enum: ["mcq", "true_false", "matching", "fill_in_gaps", "short_answer"], default: "mcq" },
+  options: { type: [String], default: [] },
+  correctIndex: { type: Number, min: 0 },
+  points: { type: Number, required: true, min: 1, default: 1 },
+  // True/False: no options needed; correctIndex 0=True, 1=False.
+  // Matching: pairs [{ left: String, right: String, matchIndex: Number }]
+  matchingPairs: { type: [Object], default: [] },
+  // Fill in the gaps: gaps [{ text: String, answers: [String], points: Number }]
+  gaps: { type: [Object], default: [] },
+  // Short answer: expected answers and marking guide (manual grading).
+  expectedAnswers: { type: [String], default: [] },
+  markingGuide: { type: String, default: "" },
+  // Optional explanation shown after submission.
+  explanation: { type: String, default: "" }
 }, { _id: true });
 
 // Only a teacher can set these when creating or editing a test. A microphone

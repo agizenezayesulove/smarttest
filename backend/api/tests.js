@@ -13,14 +13,66 @@ router.use(requireAuth);
 
 // Clean up the questions sent by the teacher. Empty options are kept here so
 // validation can report them instead of silently dropping them.
+// Backward compatible: questions without a "type" field are treated as MCQ.
 function cleanQuestions(input) {
   if (!Array.isArray(input)) return [];
-  return input.map(q => ({
-    text: String(q.text || "").trim(),
-    options: Array.isArray(q.options) ? q.options.map(o => String(o || "").trim()) : [],
-    correctIndex: Number(q.correctIndex),
-    points: Number(q.points)
-  }));
+  return input.map(q => {
+    const type = String(q.type || "mcq");
+    const base = {
+      type: type,
+      text: String(q.text || "").trim(),
+      points: Math.max(1, Number(q.points) || 1),
+      explanation: String(q.explanation || "").trim()
+    };
+    if (type === "true_false") {
+      return {
+        ...base,
+        options: ["True", "False"],
+        correctIndex: Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex <= 1 ? q.correctIndex : 0
+      };
+    }
+    if (type === "matching") {
+      const pairs = Array.isArray(q.matchingPairs) ? q.matchingPairs : [];
+      return {
+        ...base,
+        options: [],
+        correctIndex: 0,
+        matchingPairs: pairs.map(p => ({
+          left: String(p.left || "").trim(),
+          right: String(p.right || "").trim(),
+          matchIndex: Number.isInteger(p.matchIndex) ? p.matchIndex : -1
+        }))
+      };
+    }
+    if (type === "fill_in_gaps") {
+      const gaps = Array.isArray(q.gaps) ? q.gaps : [];
+      return {
+        ...base,
+        options: [],
+        correctIndex: 0,
+        gaps: gaps.map(g => ({
+          text: String(g.text || "").trim(),
+          answers: Array.isArray(g.answers) ? g.answers.map(a => String(a || "").trim()).filter(Boolean) : [],
+          points: Math.max(1, Number(g.points) || 1)
+        }))
+      };
+    }
+    if (type === "short_answer") {
+      return {
+        ...base,
+        options: [],
+        correctIndex: 0,
+        expectedAnswers: Array.isArray(q.expectedAnswers) ? q.expectedAnswers.map(a => String(a || "").trim()).filter(Boolean) : [],
+        markingGuide: String(q.markingGuide || "").trim()
+      };
+    }
+    // MCQ (default, backward compatible)
+    return {
+      ...base,
+      options: Array.isArray(q.options) ? q.options.map(o => String(o || "").trim()) : [],
+      correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : 0
+    };
+  });
 }
 
 // Anti-cheating choices are accepted only by the teacher-only create/update
@@ -110,6 +162,7 @@ async function studentMonitoringContext(req, res) {
 
 // A test is only stored when every required field is filled. The UI runs the
 // same checks, but the API must enforce them too.
+// Backward compatible: questions without a "type" field are validated as MCQ.
 function validateDraft(body, questions) {
   if (!String(body.title || "").trim()) return "Test name is required";
   if (!String(body.subject || "").trim()) return "Subject / Class is required";
@@ -117,13 +170,47 @@ function validateDraft(body, questions) {
   if (!questions.length) return "Test must have at least 1 question";
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
+    const type = String(q.type || "mcq");
     if (!q.text) return `Question ${i + 1}: text is required`;
-    if (q.options.length < 2) return `Question ${i + 1}: add at least 2 options`;
-    if (q.options.some(option => !option)) return `Question ${i + 1}: fill every option`;
-    if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
-      return `Question ${i + 1}: select the correct answer`;
-    }
     if (!(q.points > 0)) return `Question ${i + 1}: points must be at least 1`;
+
+    if (type === "mcq") {
+      if (q.options.length < 2) return `Question ${i + 1}: add at least 2 options`;
+      if (q.options.some(option => !option)) return `Question ${i + 1}: fill every option`;
+      if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+        return `Question ${i + 1}: select the correct answer`;
+      }
+    } else if (type === "true_false") {
+      if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 1) {
+        return `Question ${i + 1}: select True or False`;
+      }
+    } else if (type === "matching") {
+      if (!Array.isArray(q.matchingPairs) || q.matchingPairs.length < 2) {
+        return `Question ${i + 1}: add at least 2 matching pairs`;
+      }
+      const validPairs = q.matchingPairs.every(p => p.left && p.right);
+      if (!validPairs) return `Question ${i + 1}: fill every matching pair`;
+      const usedRight = new Set();
+      const usedLeft = new Set();
+      for (const p of q.matchingPairs) {
+        if (usedLeft.has(p.left) || usedRight.has(p.right)) {
+          return `Question ${i + 1}: matching items must be unique`;
+        }
+        usedLeft.add(p.left);
+        usedRight.add(p.right);
+      }
+    } else if (type === "fill_in_gaps") {
+      if (!Array.isArray(q.gaps) || q.gaps.length < 1) {
+        return `Question ${i + 1}: add at least one gap`;
+      }
+      const validGaps = q.gaps.every(g => g.text && g.answers && g.answers.length > 0);
+      if (!validGaps) return `Question ${i + 1}: every gap needs text and at least one answer`;
+    } else if (type === "short_answer") {
+      if (!Array.isArray(q.expectedAnswers) || q.expectedAnswers.length < 1) {
+        return `Question ${i + 1}: add at least one expected answer`;
+      }
+      if (!q.markingGuide) return `Question ${i + 1}: marking guide is required`;
+    }
   }
   return null;
 }
@@ -497,10 +584,109 @@ router.post("/:id/submit", requireRole("student"), async (req, res) => {
     let correctCount = 0;
 
     test.questions.forEach((q, i) => {
+      const type = String(q.type || "mcq");
       const points = Number(q.points) || 1;
-      const given = Number(answers[i]);
-      const chosen = Number.isInteger(given) ? given : -1;
-      const correct = chosen === q.correctIndex;
+      const given = answers[i];
+      let chosen = -1;
+      let correct = false;
+      let earned = 0;
+      let correctIndex = q.correctIndex;
+      let options = q.options;
+
+      if (type === "mcq" || type === "true_false") {
+        const g = Number(given);
+        chosen = Number.isInteger(g) ? g : -1;
+        correct = chosen === q.correctIndex;
+        earned = correct ? points : 0;
+        if (correct) correctCount++;
+      } else if (type === "matching") {
+        const pairs = Array.isArray(q.matchingPairs) ? q.matchingPairs : [];
+        const studentMatches = Array.isArray(given) ? given : [];
+        let matchCount = 0;
+        pairs.forEach((pair, pIdx) => {
+          const studentMatch = Number(studentMatches[pIdx]);
+          if (Number.isInteger(studentMatch) && studentMatch === pair.matchIndex) {
+            matchCount++;
+          }
+        });
+        const pairPoints = pairs.length > 0 ? points / pairs.length : 0;
+        earned = Math.round(matchCount * pairPoints * 100) / 100;
+        score += earned;
+        totalPoints += points;
+        savedAnswers.push(studentMatches);
+        review.push({
+          question: i + 1,
+          text: q.text,
+          options: [],
+          given: studentMatches,
+          correctIndex: pairs.map(p => p.matchIndex),
+          correct: matchCount === pairs.length,
+          points: points,
+          earned: earned,
+          type: "matching",
+          matchingPairs: pairs.map(p => ({ left: p.left, right: p.right, matchIndex: p.matchIndex, studentMatch: Number(studentMatches[pIdx]) || -1 }))
+        });
+        return;
+      } else if (type === "fill_in_gaps") {
+        const gaps = Array.isArray(q.gaps) ? q.gaps : [];
+        const studentAnswers = Array.isArray(given) ? given : [];
+        let gapEarned = 0;
+        const gapResults = [];
+        gaps.forEach((gap, gIdx) => {
+          const studentAnswer = String(studentAnswers[gIdx] || "").trim().toLowerCase();
+          const isCorrect = gap.answers.some(a => String(a).trim().toLowerCase() === studentAnswer);
+          gapEarned += isCorrect ? gap.points : 0;
+          gapResults.push({
+            text: gap.text,
+            answers: gap.answers,
+            given: studentAnswers[gIdx] || "",
+            correct: isCorrect,
+            points: gap.points,
+            earned: isCorrect ? gap.points : 0
+          });
+        });
+        earned = Math.round(gapEarned * 100) / 100;
+        score += earned;
+        totalPoints += points;
+        savedAnswers.push(studentAnswers);
+        review.push({
+          question: i + 1,
+          text: q.text,
+          options: [],
+          given: studentAnswers,
+          correctIndex: -1,
+          correct: gapResults.every(r => r.correct),
+          points: points,
+          earned: earned,
+          type: "fill_in_gaps",
+          gaps: gapResults
+        });
+        return;
+      } else if (type === "short_answer") {
+        // Short answers require manual grading. No points awarded yet.
+        earned = 0;
+        chosen = -1;
+        correct = false;
+        const studentAnswer = String(given || "").trim();
+        savedAnswers.push(studentAnswer);
+        review.push({
+          question: i + 1,
+          text: q.text,
+          options: [],
+          given: studentAnswer,
+          correctIndex: -1,
+          correct: null,
+          points: points,
+          earned: 0,
+          type: "short_answer",
+          expectedAnswers: q.expectedAnswers,
+          markingGuide: q.markingGuide,
+          needsManualGrading: true
+        });
+        totalPoints += points;
+        return;
+      }
+
       totalPoints += points;
       if (correct) { score += points; correctCount++; }
       savedAnswers.push(chosen);
@@ -512,7 +698,8 @@ router.post("/:id/submit", requireRole("student"), async (req, res) => {
         correctIndex: q.correctIndex,
         correct: correct,
         points: points,
-        earned: correct ? points : 0
+        earned: earned,
+        type: type
       });
     });
 
