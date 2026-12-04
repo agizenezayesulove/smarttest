@@ -20,7 +20,8 @@ import {
   Trash2,
   Trophy,
   Users,
-  Video
+  Video,
+  X
 } from "lucide-react";
 
 export function blankQuestion() {
@@ -161,8 +162,8 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [uploadNotice, setUploadNotice] = useState(null);
-  const [uploadPreview, setUploadPreview] = useState([]);
-  const [showUploadPreview, setShowUploadPreview] = useState(false);
+  const [uploadStage, setUploadStage] = useState("idle"); // idle | processing | success | error
+  const [extractedCount, setExtractedCount] = useState(0);
 
   if (!draft) return <div className="empty">Loading...</div>;
 
@@ -188,48 +189,39 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
       return onToast("Choose a file first", "err");
     }
     setUploadNotice(null);
+    setUploadStage("processing");
     setUploading(true);
     try {
       const data = await uploadApi("/api/tests/upload", file);
       const loaded = data.test;
       const extracted = loaded.questions && loaded.questions.length ? loaded.questions : [];
-      // Store extracted questions for teacher review (Yes/No per question).
-      // Do not apply to draft until the teacher confirms.
-      setUploadPreview(extracted.map(q => ({ ...q, confirmed: true })));
-      setShowUploadPreview(true);
-      setUploadNotice({ type: "ok", text: `Extracted ${extracted.length} question(s). Review and confirm below.` });
-      onToast(`Extracted ${extracted.length} question(s) from ${file.name}.`);
+      if (extracted.length === 0) {
+        setUploadStage("idle");
+        setUploadNotice({ type: "err", text: "No questions could be extracted from this file." });
+        return onToast("No questions found in the uploaded file.", "err");
+      }
+      // Instantly autofill extracted questions into the existing question builder.
+      change(previous => ({
+        ...previous,
+        questions: [...previous.questions, ...extracted]
+      }));
+      setExtractedCount(extracted.length);
+      setUploadStage("success");
+      setUploadNotice({ type: "ok", text: `Successfully extracted and autofilled ${extracted.length} question(s).` });
+      onToast(`Successfully extracted and autofilled ${extracted.length} question(s).`);
     } catch (e) {
+      setUploadStage("idle");
       setUploadNotice({ type: "err", text: e.message || "Unable to read this file." });
-      onToast(e.message, "err");
+      onToast(e.message || "Unable to read this file.", "err");
     }
     setUploading(false);
   }
 
-  function confirmUpload() {
-    const confirmed = uploadPreview.filter(q => q.confirmed !== false);
-    if (confirmed.length === 0) {
-      setUploadNotice({ type: "err", text: "No questions were confirmed." });
-      return;
-    }
-    change(previous => ({
-      ...previous,
-      questions: [...previous.questions, ...confirmed]
-    }));
-    setShowUploadPreview(false);
-    setUploadPreview([]);
-    setUploadNotice({ type: "ok", text: `${confirmed.length} question(s) added to the exam.` });
-    onToast(`${confirmed.length} question(s) added.`);
-  }
-
-  function confirmAllUpload() {
-    setUploadPreview(uploadPreview.map(q => ({ ...q, confirmed: true })));
-  }
-
-  function cancelUpload() {
-    setShowUploadPreview(false);
-    setUploadPreview([]);
+  function removeUploadedFile() {
+    setFile(null);
     setUploadNotice(null);
+    setUploadStage("idle");
+    setExtractedCount(0);
   }
 
   // Copy the test, change the copy, then give it back to React to draw again.
@@ -392,28 +384,95 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
         description="Import a prepared question file, or write questions manually below."
         badge="PDF · DOCX · XLSX · XLS · TXT · JSON"
       >
-        <div
-          className={`ct-dropzone${dragging ? " is-dragging" : ""}`}
-          onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            const dropped = event.dataTransfer.files && event.dataTransfer.files[0];
-            if (dropped) { setFile(dropped); setUploadNotice(null); }
-          }}
-        >
-          <span className="ct-drop-icon" aria-hidden="true"><FileUp size={22} /></span>
-          <strong>Drop a question file here</strong>
-          <p>PDF, DOCX, XLSX, XLS, TXT or JSON · maximum 8 MB</p>
-          <input
-            className="ct-file-input"
-            type="file"
-            aria-label="Question file"
-            accept=".pdf,.docx,.xlsx,.xls,.txt,.json"
-            onChange={(e) => { setFile(e.target.files[0] || null); setUploadNotice(null); }}
-          />
-          {file && <span className="ct-file-chip"><FileUp size={13} aria-hidden="true" /> {file.name}</span>}
+        <div className="ct-upload-section">
+          <div
+            className={`ct-dropzone${dragging ? " is-dragging" : ""} ${uploadStage === "processing" ? " is-processing" : ""} ${uploadStage === "success" ? " is-success" : ""}`}
+            onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              const dropped = event.dataTransfer.files && event.dataTransfer.files[0];
+              if (dropped) { setFile(dropped); setUploadNotice(null); setUploadStage("idle"); }
+            }}
+          >
+            <div className="ct-drop-content">
+              {file && (
+                <div className="ct-file-selected">
+                  <button type="button" className="ct-file-remove" onClick={removeUploadedFile} aria-label="Remove file">
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                  <div className="ct-file-info">
+                    <span className="ct-file-icon"><FileUp size={16} aria-hidden="true" /></span>
+                    <span className="ct-file-name">{file.name}</span>
+                  </div>
+                </div>
+              )}
+              {!file && (
+                <>
+                  <span className="ct-drop-icon" aria-hidden="true"><FileUp size={24} /></span>
+                  <div className="ct-drop-text">
+                    <strong>Drop a question file here</strong>
+                    <p>PDF, DOCX, XLSX, XLS, TXT or JSON · maximum 8 MB</p>
+                  </div>
+                </>
+              )}
+              <input
+                className="ct-file-input"
+                type="file"
+                aria-label="Question file"
+                accept=".pdf,.docx,.xlsx,.xls,.txt,.json"
+                onChange={(e) => { setFile(e.target.files[0] || null); setUploadNotice(null); setUploadStage("idle"); }}
+              />
+            </div>
+          </div>
+
+          {file && uploadStage !== "success" && (
+            <div className="ct-upload-actions">
+              <button type="button" className="ct-upload-btn primary" onClick={uploadTestFile} disabled={uploading}>
+                {uploading ? "Processing file…" : "Upload & autofill questions"}
+              </button>
+              {uploading && (
+                <div className="ct-processing">
+                  <span className="ct-processing-dot"></span>
+                  <span className="ct-processing-dot"></span>
+                  <span className="ct-processing-dot"></span>
+                  <span className="ct-processing-text">Analyzing and autofilling questions…</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {uploadStage === "success" && (
+            <div className="ct-upload-success">
+              <span className="ct-success-icon"><CheckCircle2 size={20} aria-hidden="true" /></span>
+              <div className="ct-success-text">
+                <strong>Questions autofilled</strong>
+                <p>{extractedCount} question(s) automatically added to the question builder below.</p>
+              </div>
+              <button type="button" className="ct-upload-btn outline" onClick={() => setUploadStage("idle")}>
+                Upload another file
+              </button>
+            </div>
+          )}
+
+          {uploadStage === "error" && (
+            <div className="ct-upload-error">
+              <span className="ct-error-icon"><AlertCircle size={20} aria-hidden="true" /></span>
+              <span>{uploadNotice?.text || "Unable to process the file."}</span>
+            </div>
+          )}
+
+          {uploadNotice && uploadStage !== "success" && uploadStage !== "error" && (
+            <div className={`ct-upload-notice ${uploadNotice.type}`} role={uploadNotice.type === "err" ? "alert" : "status"}>
+              {uploadNotice.type === "ok" ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
+              <span>{uploadNotice.text}</span>
+            </div>
+          )}
+
+          <p className="ct-note">
+            Uploaded questions are added to the question builder below. Your title, subject, description and duration stay exactly as you wrote them.
+          </p>
         </div>
 
         <div className="ct-upload-actions">
