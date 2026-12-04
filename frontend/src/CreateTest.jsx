@@ -222,6 +222,10 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
     onToast(`${confirmed.length} question(s) added.`);
   }
 
+  function confirmAllUpload() {
+    setUploadPreview(uploadPreview.map(q => ({ ...q, confirmed: true })));
+  }
+
   function cancelUpload() {
     setShowUploadPreview(false);
     setUploadPreview([]);
@@ -486,6 +490,9 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
               })}
             </div>
             <div className="ct-preview-actions">
+              <button type="button" className="ct-upload-btn" onClick={confirmAllUpload}>
+                Confirm All
+              </button>
               <button type="button" className="ct-upload-btn" onClick={confirmUpload}>
                 Add confirmed questions
               </button>
