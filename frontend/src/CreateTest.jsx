@@ -161,6 +161,8 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [uploadNotice, setUploadNotice] = useState(null);
+  const [uploadPreview, setUploadPreview] = useState([]);
+  const [showUploadPreview, setShowUploadPreview] = useState(false);
 
   if (!draft) return <div className="empty">Loading...</div>;
 
@@ -190,19 +192,40 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
     try {
       const data = await uploadApi("/api/tests/upload", file);
       const loaded = data.test;
-      // Only questions come from the file. The teacher keeps control of
-      // title, subject, instructions and duration in this form.
-      setDraft(previous => ({
-        ...previous,
-        questions: loaded.questions && loaded.questions.length ? loaded.questions : [blankQuestion()]
-      }));
-      setUploadNotice({ type: "ok", text: data.message || "Questions loaded from the file." });
-      onToast(data.message);
+      const extracted = loaded.questions && loaded.questions.length ? loaded.questions : [];
+      // Store extracted questions for teacher review (Yes/No per question).
+      // Do not apply to draft until the teacher confirms.
+      setUploadPreview(extracted.map(q => ({ ...q, confirmed: true })));
+      setShowUploadPreview(true);
+      setUploadNotice({ type: "ok", text: `Extracted ${extracted.length} question(s). Review and confirm below.` });
+      onToast(`Extracted ${extracted.length} question(s) from ${file.name}.`);
     } catch (e) {
       setUploadNotice({ type: "err", text: e.message || "Unable to read this file." });
       onToast(e.message, "err");
     }
     setUploading(false);
+  }
+
+  function confirmUpload() {
+    const confirmed = uploadPreview.filter(q => q.confirmed !== false);
+    if (confirmed.length === 0) {
+      setUploadNotice({ type: "err", text: "No questions were confirmed." });
+      return;
+    }
+    change(previous => ({
+      ...previous,
+      questions: [...previous.questions, ...confirmed]
+    }));
+    setShowUploadPreview(false);
+    setUploadPreview([]);
+    setUploadNotice({ type: "ok", text: `${confirmed.length} question(s) added to the exam.` });
+    onToast(`${confirmed.length} question(s) added.`);
+  }
+
+  function cancelUpload() {
+    setShowUploadPreview(false);
+    setUploadPreview([]);
+    setUploadNotice(null);
   }
 
   // Copy the test, change the copy, then give it back to React to draw again.
@@ -410,6 +433,66 @@ export default function CreateTest({ draft, setDraft, editId, me, onSaved, onToa
               ? <CheckCircle2 size={16} aria-hidden="true" />
               : <AlertCircle size={16} aria-hidden="true" />}
             <span>{uploadNotice.text}</span>
+          </div>
+        )}
+
+        {showUploadPreview && uploadPreview.length > 0 && (
+          <div className="ct-upload-preview">
+            <h4>Review extracted questions</h4>
+            <p>Confirm which questions to add to this exam:</p>
+            <div className="ct-preview-list">
+              {uploadPreview.map((q, idx) => {
+                const type = String(q.type || "mcq");
+                return (
+                  <div className="ct-preview-item" key={idx}>
+                    <div className="ct-preview-controls">
+                      <button
+                        type="button"
+                        className={`ct-confirm-btn ${q.confirmed !== false ? "is-yes" : "is-no"}`}
+                        onClick={() => {
+                          setUploadPreview(uploadPreview.map((q2, i) =>
+                            i === idx ? { ...q2, confirmed: !q2.confirmed } : q2
+                          ));
+                        }}
+                      >
+                        {q.confirmed !== false ? "Yes" : "No"}
+                      </button>
+                    </div>
+                    <div className="ct-preview-content">
+                      <strong>Q{idx + 1} ({type}):</strong> {q.text}
+                      {type === "mcq" || type === "true_false" ? (
+                        <div className="ct-preview-options">
+                          {(q.options || []).map((opt, j) => (
+                            <span key={j}>{letter(j)}. {opt}</span>
+                          ))}
+                        </div>
+                      ) : type === "matching" ? (
+                        <div className="ct-preview-options">
+                          {(q.matchingPairs || []).map((p, pIdx) => (
+                            <span key={pIdx}>{p.left} ↔ {p.right}</span>
+                          ))}
+                        </div>
+                      ) : type === "fill_in_gaps" ? (
+                        <div className="ct-preview-options">
+                          {(q.gaps || []).map((g, gIdx) => (
+                            <span key={gIdx}>{g.text}</span>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="ct-preview-points">Points: {q.points}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="ct-preview-actions">
+              <button type="button" className="ct-upload-btn" onClick={confirmUpload}>
+                Add confirmed questions
+              </button>
+              <button type="button" className="ct-upload-btn ghost" onClick={cancelUpload}>
+                Cancel
+              </button>
+            </div>
           </div>
         )}
 
