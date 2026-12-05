@@ -240,11 +240,29 @@ function optionIndex(value, options) {
   return found >= 0 ? found : 0;
 }
 
+// Detect an "Answer Key" section header line, e.g. "Answer Key" or "Answer Key (Ibisubizo)".
+function isAnswerKeyHeader(line) {
+  return /^answer\s*key/i.test(String(line || "").trim());
+}
+
+// Parse an answer key entry line like "1. B) Google Chrome's V8 JavaScript engine"
+// Returns { questionNumber: 1, answerIndex: 1 } or null.
+function parseAnswerKeyEntry(line) {
+  const m = String(line || "").trim().match(/^\s*(\d+)[.)]\s*([A-Za-z]{1,2})[.)]/);
+  if (!m) return null;
+  const qNum = parseInt(m[1], 10);
+  const letterIndexVal = letterIndex(m[2]);
+  if (letterIndexVal < 0) return null;
+  return { questionNumber: qNum, answerIndex: letterIndexVal };
+}
+
 function parseQuestions(lines) {
   const questions = [];
   let skippedOpenQuestions = 0;
   let current = null;
   let currentStart = -1;
+  let inAnswerKey = false;
+  let answerKeyMap = {}; // questionNumber (1-based) -> correct answer index
 
   function close() {
     if (current) {
@@ -270,6 +288,11 @@ function parseQuestions(lines) {
       } else if (current.type === "short_answer") {
         const answers = parseShortAnswerAnswers(blockLines, 0);
         if (answers.length > 0) current.expectedAnswers = answers;
+      }
+
+      // Apply answer key if we have a mapping for this question number.
+      if (current.questionNumber !== undefined && answerKeyMap[current.questionNumber] !== undefined) {
+        current.correctIndex = answerKeyMap[current.questionNumber];
       }
 
       // Detect Open Question based on question structure/instructions,
@@ -328,6 +351,22 @@ function parseQuestions(lines) {
     const line = String(raw || "").trim();
     if (!line) continue;
 
+    // Detect Answer Key header line.
+    if (isAnswerKeyHeader(line)) {
+      inAnswerKey = true;
+      continue;
+    }
+
+    // If in answer key mode, parse answer key entries like "1. B) Google Chrome's..."
+    // and skip them from normal question parsing.
+    if (inAnswerKey) {
+      const akEntry = parseAnswerKeyEntry(line);
+      if (akEntry) {
+        answerKeyMap[akEntry.questionNumber] = akEntry.answerIndex;
+      }
+      continue;
+    }
+
     const question = line.match(/^\s*(?:Q\s*)?(\d+)[.)]\s+(.+)$/i);
     if (question) {
       close();
@@ -341,7 +380,8 @@ function parseQuestions(lines) {
         matchingPairs: [],
         gaps: [],
         expectedAnswers: [],
-        markingGuide: ""
+        markingGuide: "",
+        questionNumber: parseInt(question[1], 10)
       };
       currentStart = i;
       continue;
@@ -382,6 +422,16 @@ function parseQuestions(lines) {
     if (points && current) current.points = Math.max(1, parseInt(points[1], 10));
   }
   close();
+
+  // Apply answer key mapping after all questions are parsed.
+  // The answer key section comes after all questions in the document,
+  // so we apply it here rather than in close().
+  for (const q of questions) {
+    if (q.questionNumber !== undefined && answerKeyMap[q.questionNumber] !== undefined) {
+      q.correctIndex = answerKeyMap[q.questionNumber];
+    }
+  }
+
   return { questions, skippedOpenQuestions };
 }
 
@@ -451,6 +501,7 @@ function finalize(rawQuestions) {
         options: pairs.map((pair) => pair.text),
         correctIndex: correctIndex,
         points: Math.max(1, Number(raw.points) || 1),
+        questionNumber: raw.questionNumber,
         explanation: String(raw.explanation || "").trim()
       });
     } else if (type === "true_false") {
@@ -460,6 +511,7 @@ function finalize(rawQuestions) {
         options: ["True", "False"],
         correctIndex: Number.isInteger(raw.correctIndex) && raw.correctIndex >= 0 && raw.correctIndex <= 1 ? raw.correctIndex : 0,
         points: Math.max(1, Number(raw.points) || 1),
+        questionNumber: raw.questionNumber,
         explanation: String(raw.explanation || "").trim()
       });
     } else if (type === "matching") {
@@ -477,6 +529,7 @@ function finalize(rawQuestions) {
           right: String(p.right || "").trim(),
           matchIndex: Number.isInteger(p.matchIndex) && p.matchIndex >= 0 ? p.matchIndex : -1
         })),
+        questionNumber: raw.questionNumber,
         explanation: String(raw.explanation || "").trim()
       });
     } else if (type === "fill_in_gaps") {
@@ -494,6 +547,7 @@ function finalize(rawQuestions) {
           answers: Array.isArray(g.answers) ? g.answers.map(a => String(a || "").trim()).filter(Boolean) : [],
           points: Math.max(1, Number(g.points) || 1)
         })),
+        questionNumber: raw.questionNumber,
         explanation: String(raw.explanation || "").trim()
       });
     } else if (type === "short_answer") {
@@ -506,6 +560,7 @@ function finalize(rawQuestions) {
         correctIndex: 0,
         points: Math.max(1, Number(raw.points) || 1),
         expectedAnswers: expected.map(a => String(a || "").trim()).filter(Boolean),
+        questionNumber: raw.questionNumber,
         markingGuide: String(raw.markingGuide || "").trim(),
         explanation: String(raw.explanation || "").trim()
       });
