@@ -394,13 +394,9 @@ export default function CreateTest({
       }
 
       // Automatically add extracted questions to existing questions.
-      change(previous => ({
-        ...previous,
-        questions: [
-          ...(previous.questions || []),
-          ...extracted
-        ]
-      }));
+      change(d => {
+        d.questions = [...(d.questions || []), ...extracted];
+      });
 
       setExtractedCount(extracted.length);
       setUploadStage("success");
