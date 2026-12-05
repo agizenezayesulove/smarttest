@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { api } from "./api";
 import { installUniversalInput } from "./input";
+import { ThemeProvider } from "./themeContext";
 
 // One input path for mouse, pen, touch screens and phones.
 installUniversalInput();
@@ -180,10 +181,12 @@ function App() {
   }
 
   return (
-    <>
-      <Shell me={me} tab={tab} onTab={go} onLogout={logout}>{content}</Shell>
-      {noticeBox}
-    </>
+    <ThemeProvider>
+      <>
+        <Shell me={me} tab={tab} onTab={go} onLogout={logout}>{content}</Shell>
+        {noticeBox}
+      </>
+    </ThemeProvider>
   );
 }
 

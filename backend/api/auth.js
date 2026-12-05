@@ -16,7 +16,8 @@ function publicUser(user) {
     code: user.code || "",
     school: user.school || "",
     className: user.className || "",
-    classes: user.classes || []
+    classes: user.classes || [],
+    profilePicture: user.profilePicture || ""
   };
 }
 
@@ -52,7 +53,7 @@ function strongEnough(password) {
 
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password, role, code, school, className, classes } = req.body;
+    const { name, email, password, role, code, school, className, classes, profilePicture } = req.body;
     if (!name || !email || !password) {
       return res.status(400).json({ message: "Name, email and password are required" });
     }
@@ -108,7 +109,8 @@ router.post("/register", async (req, res) => {
       code: cleanCode || undefined,
       school: cleanSchool,
       className: cleanClass,
-      classes: cleanClasses
+      classes: cleanClasses,
+      profilePicture: String(profilePicture || "").trim()
     });
     setSession(res, user);
     res.status(201).json({ message: "Registered successfully", user: publicUser(user) });
@@ -262,9 +264,6 @@ router.post("/logout", (req, res) => {
 // profile here; their leaderboard fills as soon as the scope is saved.
 router.put("/profile", requireAuth, async (req, res) => {
   try {
-    if (req.user.role !== "teacher") {
-      return res.status(403).json({ message: "Only teachers can edit this profile" });
-    }
     const user = await User.findById(req.user.id);
     if (!user) return res.status(401).json({ message: "Account not found" });
     const school = String(req.body.school || "").trim();
@@ -272,10 +271,11 @@ router.put("/profile", requireAuth, async (req, res) => {
       ? req.body.classes
       : String(req.body.classes || "").split(/[;,]/);
     const classes = rawClasses.map((value) => String(value || "").trim()).filter(Boolean);
-    if (!school) return res.status(400).json({ message: "School is required" });
-    if (!classes.length) return res.status(400).json({ message: "At least one class is required" });
-    user.school = school;
-    user.classes = classes;
+    if (school) user.school = school;
+    if (classes.length) user.classes = classes;
+    if (req.body.profilePicture !== undefined) {
+      user.profilePicture = String(req.body.profilePicture || "").trim();
+    }
     await user.save();
     res.json({ message: "Profile updated", user: publicUser(user) });
   } catch (e) {

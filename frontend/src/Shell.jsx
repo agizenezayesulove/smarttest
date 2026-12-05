@@ -1,19 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Bell,
+  AlertCircle,
   BookOpen,
   ChevronDown,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   PlusCircle,
   ShieldCheck,
+  Star,
+  Sun,
   Trophy,
+  User,
   UserRound,
   X
 } from "lucide-react";
 import Footer from "./Footer";
+import { useTheme } from "./themeContext";
 
 function initials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -22,6 +27,7 @@ function initials(name) {
 
 export default function Shell({ me, tab, onTab, onLogout, children }) {
   const teacher = me.role === "teacher";
+  const { theme, setTheme } = useTheme();
   const [navOpen, setNavOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -158,13 +164,25 @@ export default function Shell({ me, tab, onTab, onLogout, children }) {
             <div className="header-popover profile-wrap">
               <button
                 type="button"
+                className="theme-toggle-btn"
+                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+              <button
+                type="button"
                 className="profile-trigger"
                 aria-label={`${me.name || "User"} menu`}
                 aria-expanded={profileOpen}
                 aria-haspopup="menu"
                 onClick={toggleProfile}
               >
-                <span className="avatar" aria-hidden="true">{initials(me.name)}</span>
+                <span className="avatar" aria-hidden="true">
+                  {me.profilePicture ? (
+                    <img src={me.profilePicture} alt={me.name} style={{ width: 32, height: 32, borderRadius: 50, objectFit: "cover" }} />
+                  ) : initials(me.name)}
+                </span>
                 <span className="profile-meta">
                   <strong>{me.name || "User"}</strong>
                   <small>{teacher ? "Teacher" : "Student"}</small>

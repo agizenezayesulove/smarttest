@@ -12,6 +12,20 @@
   --warn: #d97706;
   --header-h: 74px;
 }
+
+.dark-mode {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --ink: #f1f5f9;
+  --muted: #64748b;
+  --line: #334155;
+  --primary: #6366f1;
+  --primary-dark: #818cf8;
+  --ok: #22c55e;
+  --bad: #ef4444;
+  --warn: #f59e0b;
+  --header-h: 74px;
+}
 body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
@@ -3622,6 +3636,176 @@ button:hover::after, button:focus-visible::after, button:active::after { transfo
 @media (prefers-reduced-motion: reduce) { .auth-spin { animation: none; } }
 
 .app-loading { display: flex; align-items: center; justify-content: center; min-height: 50vh; color: var(--muted); font-weight: 600; }
+
+/* Dark mode overrides */
+.dark-mode .card {
+  background: #1e293b;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .card.tp-page,
+.dark-mode .card.create-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+.dark-mode .card h2,
+.dark-mode .card h3,
+.dark-mode .ct-section-copy h3 {
+  color: var(--ink);
+}
+.dark-mode .card p,
+.dark-mode .ct-section-copy p {
+  color: var(--muted);
+}
+.dark-mode .ct-input,
+.dark-mode input,
+.dark-mode select,
+.dark-mode textarea {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .ct-input:focus,
+.dark-mode input:focus,
+.dark-mode select:focus,
+.dark-mode textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+.dark-mode .ct-question,
+.dark-mode .ct-test-card,
+.dark-mode .tt-card,
+.dark-mode .ct-card,
+.dark-mode .tt-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+.dark-mode .ct-dropdown,
+.dark-mode .ct-option {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .ct-option.is-correct {
+  background: #0f3d2e;
+  border-color: #10b981;
+}
+.dark-mode .ct-export-toggle,
+.dark-mode .ct-toggle {
+  background: #0f172a;
+  border-color: #334155;
+}
+.dark-mode .ct-results-table,
+.dark-mode .tt-table,
+.dark-mode .mon-table-wrap table,
+.dark-mode table {
+  background: #0f172a;
+}
+.dark-mode .ct-results-table th,
+.dark-mode .tt-table th,
+.dark-mode .monitor-table th {
+  background: #1e293b;
+  color: var(--ink);
+}
+.dark-mode .ct-results-table td,
+.dark-mode .tt-table td,
+.dark-mode .monitor-table td {
+  border-color: #334155;
+}
+.dark-mode .score-hero {
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+}
+.dark-mode .score-hero .lbl {
+  color: var(--muted);
+}
+.dark-mode .review {
+  background: #0f172a;
+  border-left-color: var(--ok);
+  border-right-color: #334155;
+  border-top-color: #334155;
+  border-bottom-color: #334155;
+}
+.dark-mode .review.good {
+  border-left-color: var(--ok);
+}
+.dark-mode .auth-card,
+.dark-mode .card,
+.dark-mode .exam-system-container {
+  background: #0f172a;
+  border-color: #334155;
+}
+.dark-mode .auth-card input,
+.dark-mode .auth-card select,
+.dark-mode .auth-card textarea {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .auth-card input:focus,
+.dark-mode .auth-card select:focus,
+.dark-mode .auth-card textarea:focus {
+  border-color: var(--primary);
+}
+.dark-mode .auth-card .auth-card .sub,
+.dark-mode .auth-card label,
+.dark-mode .auth-card h2 {
+  color: var(--ink);
+}
+.dark-mode .auth-card .btn.secondary {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--primary);
+}
+.dark-mode .auth-card .btn.secondary:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+/* Theme toggle button styling */
+.theme-toggle-btn {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hdr-line);
+  border-radius: 11px;
+  background: #fff;
+  color: #475569;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.theme-toggle-btn:hover,
+.theme-toggle-btn[aria-expanded="true"] {
+  background: var(--hdr-soft);
+  border-color: #bfdbfe;
+  color: var(--hdr-blue);
+}
+.dark-mode .theme-toggle-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+.dark-mode .theme-toggle-btn:hover {
+  background: #334155;
+  border-color: #94a3b8;
+  color: #f1f5f9;
+}
+
+/* Profile picture avatar styling */
+.exam-system-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.avatar.large {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
 
 /* ============================================================
    Create Test — Professional Upload & Question Builder UI
