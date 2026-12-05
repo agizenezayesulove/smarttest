@@ -111,7 +111,8 @@ function hasLetteredOptions(lines, startIndex) {
 }
 
 // Detect whether a question block looks like True/False.
-// A True/False question has no lettered options and its answer is "True"/"False".
+// A True/False question has no lettered options and its answer is "True"/"False",
+// possibly just "True" or "False" on a line by itself.
 function isTrueFalseBlock(lines, startIndex) {
   for (let k = startIndex; k < lines.length; k++) {
     const line = String(lines[k] || "").trim();
@@ -120,6 +121,10 @@ function isTrueFalseBlock(lines, startIndex) {
     if (/^\s*(?:Q\s*)?\d+[.)]\s/.test(line)) break;
     // An explicit True/False answer confirms the type.
     if (/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(true|false|t|f)\b/i.test(line)) {
+      return true;
+    }
+    // A bare "True" or "False" on its own line also indicates True/False.
+    if (/^\s*(true|false|t|f)\s*$/i.test(line)) {
       return true;
     }
     // If we see lettered options, it is not True/False.
@@ -217,6 +222,12 @@ function parseShortAnswerAnswers(lines, startIndex) {
     const answerLine = line.match(/^\s*(?:answer|correct(?:\s+answer)?)\s*[:\-]\s*(.+)$/i);
     if (answerLine) {
       answers.push(answerLine[1].trim());
+    } else {
+      // Also capture bare "True"/"False" answers on their own line.
+      const bareAnswer = line.match(/^\s*(true|false|t|f)\s*$/i);
+      if (bareAnswer) {
+        answers.push(bareAnswer[1]);
+      }
     }
   }
   return answers;
@@ -552,7 +563,7 @@ function finalize(rawQuestions) {
       });
     } else if (type === "short_answer") {
       const expected = Array.isArray(raw.expectedAnswers) ? raw.expectedAnswers : [];
-      if (expected.length < 1) continue;
+      if (expected.length < 1 && !raw.reviewNeeded) continue;
       questions.push({
         type: "short_answer",
         text: raw.text,
@@ -562,7 +573,8 @@ function finalize(rawQuestions) {
         expectedAnswers: expected.map(a => String(a || "").trim()).filter(Boolean),
         questionNumber: raw.questionNumber,
         markingGuide: String(raw.markingGuide || "").trim(),
-        explanation: String(raw.explanation || "").trim()
+        explanation: String(raw.explanation || "").trim(),
+        reviewNeeded: raw.reviewNeeded || false
       });
     }
   }
