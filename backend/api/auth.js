@@ -4,6 +4,7 @@ const User = require("../models/User");
 const PasswordResetToken = require("../models/PasswordResetToken");
 const { hashPassword, verifyPassword, setSession, clearSession, requireAuth } = require("../lib/auth");
 const { sendPasswordResetEmail, mailEnabled } = require("../lib/mail");
+const uploadProfile = require("../lib/upload-profile");
 
 const router = express.Router();
 
@@ -50,6 +51,19 @@ function strongEnough(password) {
   const value = String(password || "");
   return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value);
 }
+
+router.post("/upload-profile-picture", uploadProfile.single("file"), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+    const imageUrl = `/uploads/profile-pictures/${req.file.filename}`;
+    res.json({ message: "Profile picture uploaded successfully", profilePicture: imageUrl });
+  } catch (e) {
+    console.error("Profile upload error:", e.message);
+    res.status(500).json({ message: "Failed to upload profile picture" });
+  }
+});
 
 router.post("/register", async (req, res) => {
   try {

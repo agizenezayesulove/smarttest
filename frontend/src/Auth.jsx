@@ -86,7 +86,7 @@ export default function Auth({ onLogin, onToast }) {
     setTokenValid(false);
   }
 
-  function handleProfilePictureChange(e) {
+  async function handleProfilePictureChange(e) {
     const file = e.target.files[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -98,12 +98,28 @@ export default function Auth({ onLogin, onToast }) {
       setMessage({ kind: "err", text: "Profile picture must be under 5MB." });
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setProfilePicture(e.target.result);
-      setProfilePicturePreview(e.target.result);
-    };
-    reader.readAsDataURL(file);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/auth/upload-profile-picture", {
+        method: "POST",
+        credentials: "include",
+        body: formData
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to upload profile picture");
+      }
+
+      setProfilePicture(data.profilePicture);
+      setProfilePicturePreview(data.profilePicture);
+    } catch (e) {
+      console.error("Profile upload error:", e.message);
+      setMessage({ kind: "err", text: e.message || "Failed to upload profile picture." });
+    }
   }
 
   function fieldError(field) {

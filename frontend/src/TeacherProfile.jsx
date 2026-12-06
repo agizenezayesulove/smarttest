@@ -70,6 +70,42 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
     }
   }
 
+  async function handleProfilePictureChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      onToast("Please select an image file.", "err");
+      return;
+    }
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+      onToast("Profile picture must be under 5MB.", "err");
+      return;
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/auth/upload-profile-picture", {
+        method: "POST",
+        credentials: "include",
+        body: formData
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to upload profile picture");
+      }
+
+      setProfilePicture(data.profilePicture);
+      setProfilePicturePreview(data.profilePicture);
+    } catch (e) {
+      console.error("Profile upload error:", e.message);
+      onToast(e.message || "Failed to upload profile picture.", "err");
+    }
+  }
+
   return (
     <section className="card tp-page" aria-labelledby="tpTitle">
       <header className="tp-hero">
@@ -139,25 +175,7 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
                 className="tp-input"
                 type="file"
                 accept="image/*"
-                onChange={(e) => {
-                  const file = e.target.files[0];
-                  if (!file) return;
-                  if (!file.type.startsWith("image/")) {
-                    onToast("Please select an image file.", "err");
-                    return;
-                  }
-                  const maxSize = 5 * 1024 * 1024;
-                  if (file.size > maxSize) {
-                    onToast("Profile picture must be under 5MB.", "err");
-                    return;
-                  }
-                  const reader = new FileReader();
-                  reader.onload = (e) => {
-                    setProfilePicture(e.target.result);
-                    setProfilePicturePreview(e.target.result);
-                  };
-                  reader.readAsDataURL(file);
-                }}
+                onChange={handleProfilePictureChange}
               />
               {profilePicturePreview && (
                 <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8 }}>
