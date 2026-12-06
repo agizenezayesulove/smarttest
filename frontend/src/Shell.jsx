@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  Bell,
   BookOpen,
   ChevronDown,
   GraduationCap,
