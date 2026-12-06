@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api } from "./api";
-import { ArrowLeft, CheckCircle2, KeyRound, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { api, uploadApi, profilePictureUrl } from "./api";
+import { ArrowLeft, Camera, CheckCircle2, KeyRound, Loader2, Mail, ShieldCheck, UserRound } from "lucide-react";
 
 const NO_MESSAGE = { kind: "", text: "" };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -45,6 +45,7 @@ export default function Auth({ onLogin, onToast }) {
   const [classes, setClasses] = useState("");
   const [profilePicture, setProfilePicture] = useState("");
   const [profilePicturePreview, setProfilePicturePreview] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(NO_MESSAGE);
   const [validation, setValidation] = useState({});
@@ -91,34 +92,28 @@ export default function Auth({ onLogin, onToast }) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       setMessage({ kind: "err", text: "Please select an image file." });
+      e.target.value = "";
       return;
     }
     const maxSize = 5 * 1024 * 1024; // 5MB
     if (file.size > maxSize) {
       setMessage({ kind: "err", text: "Profile picture must be under 5MB." });
+      e.target.value = "";
       return;
     }
 
+    setUploadingPhoto(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch("/api/auth/upload-profile-picture", {
-        method: "POST",
-        credentials: "include",
-        body: formData
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to upload profile picture");
-      }
-
+      const data = await uploadApi("/api/auth/upload-profile-picture", file);
       setProfilePicture(data.profilePicture);
       setProfilePicturePreview(data.profilePicture);
-    } catch (e) {
-      console.error("Profile upload error:", e.message);
-      setMessage({ kind: "err", text: e.message || "Failed to upload profile picture." });
+      setMessage(NO_MESSAGE);
+    } catch (err) {
+      console.error("Profile upload error:", err.message);
+      setMessage({ kind: "err", text: err.message || "Failed to upload profile picture." });
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
     }
   }
 
@@ -400,15 +395,51 @@ export default function Auth({ onLogin, onToast }) {
                       {fieldError("school")}
                     </div>
                   </div>
-                  <div>
-                    <label>Profile Picture (optional)</label>
-                    <input type="file" accept="image/*" onChange={handleProfilePictureChange} />
-                    {profilePicturePreview && (
-                      <div style={{ marginTop: 8 }}>
-                        <img src={profilePicturePreview} alt="Preview" style={{ width: 60, height: 60, borderRadius: 50, objectFit: "cover" }} />
-                        <button type="button" onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }} style={{ marginTop: 6, padding: 4, fontSize: 11, border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", background: "#fff" }}>Remove</button>
+                  <div className="profile-pic-field">
+                    <span className="profile-pic-label">
+                      Profile picture <em>optional</em>
+                    </span>
+                    <div className="profile-pic-uploader">
+                      <span className={`profile-pic-preview${profilePicturePreview ? " has-image" : ""}`}>
+                        {profilePicturePreview ? (
+                          <img src={profilePictureUrl(profilePicturePreview)} alt="Selected profile picture preview" />
+                        ) : (
+                          <UserRound size={30} aria-hidden="true" />
+                        )}
+                      </span>
+                      <div className="profile-pic-copy">
+                        <strong>{profilePicturePreview ? "Photo ready" : "Add a profile photo"}</strong>
+                        <p>{profilePicturePreview ? "You can change or remove it before signing up." : "JPG, PNG or WebP · up to 5 MB"}</p>
+                        <div className="profile-pic-actions">
+                          <input
+                            id="authProfilePicture"
+                            className="profile-pic-input"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handleProfilePictureChange}
+                            disabled={uploadingPhoto}
+                          />
+                          <label className="profile-pic-btn" htmlFor="authProfilePicture">
+                            <Camera size={15} aria-hidden="true" />
+                            {profilePicturePreview ? "Change photo" : "Choose photo"}
+                          </label>
+                          {uploadingPhoto && (
+                            <span className="profile-pic-status" role="status">
+                              <Loader2 className="auth-spin" size={14} aria-hidden="true" /> Uploading…
+                            </span>
+                          )}
+                          {profilePicturePreview && !uploadingPhoto && (
+                            <button
+                              type="button"
+                              className="profile-pic-remove"
+                              onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
                   A code may be reused in another class or school, but not by two students in the same class.

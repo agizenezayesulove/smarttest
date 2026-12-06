@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api } from "./api";
+import { api, uploadApi, profilePictureUrl } from "./api";
 import {
+  Camera,
   CheckCircle2,
   Loader2,
   Save,
   School,
   Settings2,
   ShieldCheck,
+  UserRound,
   Users,
   X
 } from "lucide-react";
@@ -23,6 +25,7 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
   const [classes, setClasses] = useState((me?.classes || []).join(", "));
   const [profilePicture, setProfilePicture] = useState(me?.profilePicture || "");
   const [profilePicturePreview, setProfilePicturePreview] = useState(me?.profilePicture || "");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({ school: false, classes: false });
   const submitting = useRef(false);
@@ -75,34 +78,27 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       onToast("Please select an image file.", "err");
+      e.target.value = "";
       return;
     }
     const maxSize = 5 * 1024 * 1024; // 5MB
     if (file.size > maxSize) {
       onToast("Profile picture must be under 5MB.", "err");
+      e.target.value = "";
       return;
     }
 
+    setUploadingPhoto(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch("/api/auth/upload-profile-picture", {
-        method: "POST",
-        credentials: "include",
-        body: formData
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to upload profile picture");
-      }
-
+      const data = await uploadApi("/api/auth/upload-profile-picture", file);
       setProfilePicture(data.profilePicture);
       setProfilePicturePreview(data.profilePicture);
-    } catch (e) {
-      console.error("Profile upload error:", e.message);
-      onToast(e.message || "Failed to upload profile picture.", "err");
+    } catch (err) {
+      console.error("Profile upload error:", err.message);
+      onToast(err.message || "Failed to upload profile picture.", "err");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
     }
   }
 
@@ -169,26 +165,48 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
             <label htmlFor="tpProfilePicture" className="tp-label">
               Profile Picture
             </label>
-            <div className="tp-profile-picture-input">
-              <input
-                id="tpProfilePicture"
-                className="tp-input"
-                type="file"
-                accept="image/*"
-                onChange={handleProfilePictureChange}
-              />
-              {profilePicturePreview && (
-                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8 }}>
-                  <img src={profilePicturePreview} alt="Preview" style={{ width: 60, height: 60, borderRadius: 50, objectFit: "cover" }} />
-                  <button
-                    type="button"
-                    onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }}
-                    style={{ marginTop: 6, padding: 4, fontSize: 11, border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", background: "#fff" }}
-                  >
-                    Remove
-                  </button>
+            <div className="tp-profile-picture-input profile-pic-field">
+              <div className="profile-pic-uploader">
+                <span className={`profile-pic-preview${profilePicturePreview ? " has-image" : ""}`}>
+                  {profilePicturePreview ? (
+                    <img src={profilePictureUrl(profilePicturePreview)} alt="Selected profile picture preview" />
+                  ) : (
+                    <UserRound size={30} aria-hidden="true" />
+                  )}
+                </span>
+                <div className="profile-pic-copy">
+                  <strong>{profilePicturePreview ? "Profile photo ready" : "Add a profile photo"}</strong>
+                  <p>{profilePicturePreview ? "Change it any time, then save your profile." : "JPG, PNG or WebP · up to 5 MB"}</p>
+                  <div className="profile-pic-actions">
+                    <input
+                      id="tpProfilePicture"
+                      className="profile-pic-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleProfilePictureChange}
+                      disabled={uploadingPhoto}
+                    />
+                    <label className="profile-pic-btn" htmlFor="tpProfilePicture">
+                      <Camera size={15} aria-hidden="true" />
+                      {profilePicturePreview ? "Change photo" : "Choose photo"}
+                    </label>
+                    {uploadingPhoto && (
+                      <span className="profile-pic-status" role="status">
+                        <Loader2 className="auth-spin" size={14} aria-hidden="true" /> Uploading…
+                      </span>
+                    )}
+                    {profilePicturePreview && !uploadingPhoto && (
+                      <button
+                        type="button"
+                        className="profile-pic-remove"
+                        onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           </section>
 

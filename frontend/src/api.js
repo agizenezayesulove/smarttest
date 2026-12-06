@@ -11,6 +11,16 @@ export function getApiUrl(path) {
   return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+// Profile pictures may be stored as a relative /uploads path (served by the
+// backend) or as a data/blob URL. Resolve relative paths against the API host
+// so images load in production as well as during local development.
+export function profilePictureUrl(value) {
+  const source = String(value || "").trim();
+  if (!source) return "";
+  if (/^(?:data:|blob:|https?:)/i.test(source)) return source;
+  return getApiUrl(source);
+}
+
 export async function api(path, method = "GET", body) {
   const options = {
     method,

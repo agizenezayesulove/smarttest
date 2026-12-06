@@ -4424,3 +4424,376 @@ body.dark-mode {
 .dark-mode .btn.primary:hover {
   filter: brightness(1.1);
 }
+
+/* ============================================================
+   NAVIGATION REDESIGN + PROFILE PHOTO UI (2026)
+   Three-part header: brand | primary navigation | actions.
+   ============================================================ */
+
+/* --- Three-part desktop layout: brand left, nav centered, actions right --- */
+.topbar-inner {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.brand { justify-self: start; }
+.topnav { justify-self: center; }
+.topbar-actions { justify-self: end; }
+.topnav { gap: 6px; }
+
+/* Give the active link a clear, professional indicator in both themes. */
+.topnav button.active {
+  position: relative;
+}
+.topnav button.active::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: translateX(-50%);
+  opacity: .8;
+}
+
+/* --- Right-hand control cluster ------------------------------------------- */
+/* DOM order is intentionally: theme toggle, notifications, profile, menu.   */
+.theme-toggle-btn {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hdr-line);
+  border-radius: 11px;
+  background: #fff;
+  color: #475569;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.theme-toggle-btn:hover,
+.theme-toggle-btn:focus-visible {
+  background: var(--hdr-soft);
+  border-color: #bfdbfe;
+  color: var(--hdr-blue);
+  transform: translateY(-1px);
+}
+.theme-toggle-btn:focus-visible,
+.profile-trigger:focus-visible,
+.icon-btn:focus-visible,
+.menu-toggle:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, .28);
+  outline-offset: 2px;
+}
+
+.avatar {
+  border-radius: 50%;
+  overflow: hidden;
+}
+.avatar.large { border-radius: 50%; }
+.avatar.has-image {
+  background: #e2e8f0;
+  box-shadow: inset 0 0 0 1px var(--hdr-line);
+}
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* Light profile dropdown polish */
+.profile-menu { width: 262px; }
+.profile-menu .menu-head { padding: 11px; }
+.profile-menu .menu-action { margin-top: 2px; }
+
+/* --- Dark mode: deep navy bar with readable, calm surfaces ----------------- */
+.dark-mode .topbar {
+  background: rgba(11, 17, 32, .98);
+  border-bottom-color: #1e293b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 14px 34px -26px rgba(0, 0, 0, .9);
+}
+.dark-mode .topbar .brand { color: #f8fafc; }
+.dark-mode .topbar .brand-copy small { color: #94a3b8; }
+.dark-mode .topbar .brand-mark {
+  background: linear-gradient(140deg, #1d4ed8, #3b82f6);
+  box-shadow: 0 8px 18px -10px rgba(59, 130, 246, .8);
+}
+.dark-mode .topbar .topnav {
+  background: #111827;
+  border-color: #1e293b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.dark-mode .topbar .topnav button {
+  color: #cbd5e1;
+}
+.dark-mode .topbar .topnav button:hover {
+  background: #1e293b;
+  color: #f8fafc;
+}
+.dark-mode .topbar .topnav button.active {
+  background: #1e293b;
+  color: #93c5fd;
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, .4), 0 1px 2px rgba(0, 0, 0, .25);
+}
+.dark-mode .topbar .theme-toggle-btn,
+.dark-mode .topbar .icon-btn,
+.dark-mode .topbar .menu-toggle {
+  background: #111827;
+  border-color: #1e293b;
+  color: #e2e8f0;
+}
+.dark-mode .topbar .theme-toggle-btn:hover,
+.dark-mode .topbar .icon-btn:hover,
+.dark-mode .topbar .icon-btn[aria-expanded="true"],
+.dark-mode .topbar .menu-toggle:hover,
+.dark-mode .topbar .menu-toggle[aria-expanded="true"] {
+  background: #1e293b;
+  border-color: #334155;
+  color: #ffffff;
+}
+.dark-mode .topbar .profile-trigger {
+  background: transparent;
+  border-color: transparent;
+  color: #f8fafc;
+}
+.dark-mode .topbar .profile-trigger:hover,
+.dark-mode .topbar .profile-trigger[aria-expanded="true"] {
+  background: #111827;
+  border-color: #1e293b;
+}
+.dark-mode .topbar .profile-meta small { color: #94a3b8; }
+.dark-mode .topbar .profile-chevron { color: #94a3b8; }
+.dark-mode .topbar .avatar.has-image { background: #1e293b; box-shadow: inset 0 0 0 1px #334155; }
+.dark-mode .header-menu {
+  background: #172033;
+  border-color: #334155;
+  box-shadow: 0 22px 50px -24px rgba(0, 0, 0, .9), 0 4px 12px -8px rgba(0, 0, 0, .6);
+}
+.dark-mode .header-menu .menu-head { background: #111827; }
+.dark-mode .header-menu .menu-head strong,
+.dark-mode .header-menu .menu-heading { color: #f8fafc; }
+.dark-mode .header-menu .menu-head small,
+.dark-mode .header-menu .menu-note { color: #94a3b8; }
+.dark-mode .header-menu .header-role {
+  background: rgba(59, 130, 246, .14);
+  border-color: rgba(59, 130, 246, .35);
+  color: #93c5fd;
+}
+.dark-mode .header-menu .menu-divider { background: #334155; }
+.dark-mode .header-menu .menu-action { color: #cbd5e1; }
+.dark-mode .header-menu .menu-action:hover { background: #1e293b; color: #93c5fd; }
+.dark-mode .header-menu .menu-action.danger:hover { background: rgba(239, 68, 68, .12); color: #f87171; }
+
+/* --- Professional profile-photo uploader (Register + Profile pages) ------- */
+.profile-pic-field { display: grid; gap: 10px; }
+.profile-pic-label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.profile-pic-label em {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 500;
+}
+.profile-pic-uploader {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+}
+.profile-pic-preview {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #64748b;
+  box-shadow: 0 0 0 1px var(--line), 0 10px 20px -16px rgba(15, 23, 42, .55);
+  transition: box-shadow .2s ease, background .2s ease;
+}
+.profile-pic-preview img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.profile-pic-preview.has-image {
+  background: #dbeafe;
+  box-shadow: 0 0 0 2px #bfdbfe, 0 10px 22px -16px rgba(37, 99, 235, .65);
+}
+.profile-pic-copy { flex: 1 1 auto; min-width: 0; }
+.profile-pic-copy strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.profile-pic-copy p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.profile-pic-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+.profile-pic-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.profile-pic-field .profile-pic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 13px;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .01em;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.profile-pic-field .profile-pic-btn:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+.profile-pic-input:focus-visible + .profile-pic-btn {
+  outline: 3px solid rgba(37, 99, 235, .28);
+  outline-offset: 2px;
+}
+.profile-pic-input:disabled + .profile-pic-btn {
+  opacity: .6;
+  cursor: not-allowed;
+}
+.profile-pic-field .profile-pic-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: transparent;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 650;
+  transition: background .2s ease, border-color .2s ease;
+}
+.profile-pic-field .profile-pic-remove:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.profile-pic-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+/* Dark mode for the uploader */
+.dark-mode .profile-pic-label { color: #f8fafc; }
+.dark-mode .profile-pic-label em { color: #94a3b8; }
+.dark-mode .profile-pic-uploader {
+  background: #0f172a;
+  border-color: #334155;
+}
+.dark-mode .profile-pic-preview {
+  background: #1e293b;
+  color: #94a3b8;
+  box-shadow: 0 0 0 1px #334155;
+}
+.dark-mode .profile-pic-preview.has-image {
+  background: #172033;
+  box-shadow: 0 0 0 2px #3b82f6;
+}
+.dark-mode .profile-pic-copy strong { color: #f8fafc; }
+.dark-mode .profile-pic-copy p { color: #94a3b8; }
+.dark-mode .profile-pic-field .profile-pic-btn {
+  background: rgba(59, 130, 246, .16);
+  border-color: rgba(59, 130, 246, .45);
+  color: #93c5fd;
+}
+.dark-mode .profile-pic-field .profile-pic-btn:hover {
+  background: rgba(59, 130, 246, .26);
+  border-color: rgba(96, 165, 250, .65);
+}
+.dark-mode .profile-pic-field .profile-pic-remove {
+  border-color: #334155;
+  color: #f87171;
+  background: transparent;
+}
+.dark-mode .profile-pic-field .profile-pic-remove:hover {
+  background: rgba(239, 68, 68, .12);
+  border-color: rgba(239, 68, 68, .45);
+}
+.dark-mode .profile-pic-status { color: #94a3b8; }
+
+/* Teacher profile page keeps the same responsive photo block spacing. */
+.tp-profile-picture-input { margin-top: 8px; }
+.tp-profile-picture-input .profile-pic-uploader { margin-top: 2px; }
+
+/* --- Responsive header safeguards ---------------------------------------- */
+@media (max-width: 960px) {
+  .topbar-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .topnav { justify-self: stretch; }
+}
+@media (max-width: 640px) {
+  .theme-toggle-btn { width: 36px; height: 36px; border-radius: 10px; }
+  .profile-pic-uploader { gap: 13px; padding: 12px; }
+  .profile-pic-preview { width: 64px; height: 64px; }
+}
+@media (max-width: 420px) {
+  .topbar-inner { gap: 6px; padding: 0 10px; }
+  .brand { gap: 7px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+  .brand-mark svg { width: 16px; height: 16px; }
+  .brand-copy strong { font-size: 12.5px; }
+  .topbar-actions { gap: 4px; }
+  .theme-toggle-btn,
+  .icon-btn,
+  .menu-toggle { width: 32px; height: 32px; border-radius: 9px; }
+  .theme-toggle-btn svg,
+  .icon-btn svg,
+  .menu-toggle svg { width: 16px; height: 16px; }
+  .avatar { width: 27px; height: 27px; }
+  .profile-trigger { padding: 3px; }
+  .profile-pic-uploader { flex-direction: column; align-items: flex-start; }
+  .profile-pic-actions { width: 100%; }
+  .profile-pic-btn,
+  .profile-pic-remove { flex: 1 1 auto; }
+}

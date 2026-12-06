@@ -13,13 +13,13 @@ import {
   ShieldCheck,
   Star,
   Sun,
-  Trophy,
   User,
   UserRound,
   X
 } from "lucide-react";
 import Footer from "./Footer";
 import { useTheme } from "./themeContext";
+import { profilePictureUrl } from "./api";
 
 function initials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -92,15 +92,14 @@ export default function Shell({ me, tab, onTab, onLogout, children }) {
   const navItems = [
     {
       key: "tests",
-      label: teacher ? "My tests" : "Available tests",
+      label: teacher ? "My tests" : "Available Tests",
       Icon: teacher ? LayoutDashboard : BookOpen
     },
     teacher
       ? { key: "create", label: "Create test", Icon: PlusCircle }
-      : { key: "scores", label: "My scores", Icon: GraduationCap },
+      : { key: "scores", label: "My Scores", Icon: GraduationCap },
     ...(teacher
       ? [
-          { key: "results", label: "Leaderboard", Icon: Trophy },
           { key: "monitoring", label: "Monitoring", Icon: ShieldCheck },
           { key: "profile", label: "My school & classes", Icon: UserRound }
         ]
@@ -142,6 +141,17 @@ export default function Shell({ me, tab, onTab, onLogout, children }) {
           </nav>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-pressed={theme === "dark"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+            </button>
+
             <div className="header-popover notice-wrap">
               <button
                 type="button"
@@ -165,23 +175,15 @@ export default function Shell({ me, tab, onTab, onLogout, children }) {
             <div className="header-popover profile-wrap">
               <button
                 type="button"
-                className="theme-toggle-btn"
-                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              >
-                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-              </button>
-              <button
-                type="button"
                 className="profile-trigger"
                 aria-label={`${me.name || "User"} menu`}
                 aria-expanded={profileOpen}
                 aria-haspopup="menu"
                 onClick={toggleProfile}
               >
-                <span className="avatar" aria-hidden="true">
+                <span className={`avatar${me.profilePicture ? " has-image" : ""}`} aria-hidden="true">
                   {me.profilePicture ? (
-                    <img src={me.profilePicture} alt={me.name} style={{ width: 32, height: 32, borderRadius: 50, objectFit: "cover" }} />
+                    <img className="avatar-img" src={profilePictureUrl(me.profilePicture)} alt="" />
                   ) : initials(me.name)}
                 </span>
                 <span className="profile-meta">
@@ -193,7 +195,11 @@ export default function Shell({ me, tab, onTab, onLogout, children }) {
               {profileOpen && (
                 <div className="header-menu profile-menu open" role="menu" aria-label="User menu">
                   <div className="menu-head">
-                    <span className="avatar large" aria-hidden="true">{initials(me.name)}</span>
+                    <span className={`avatar large${me.profilePicture ? " has-image" : ""}`} aria-hidden="true">
+                      {me.profilePicture ? (
+                        <img className="avatar-img" src={profilePictureUrl(me.profilePicture)} alt="" />
+                      ) : initials(me.name)}
+                    </span>
                     <div>
                       <strong>{me.name || "User"}</strong>
                       {me.email ? <small>{me.email}</small> : null}
