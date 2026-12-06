@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from "react";
 import { api, uploadApi, profilePictureUrl } from "./api";
 import {
@@ -33,6 +34,8 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
   useEffect(() => {
     setSchool(me?.school || "");
     setClasses((me?.classes || []).join(", "));
+    setProfilePicture(me?.profilePicture || "");
+    setProfilePicturePreview(me?.profilePicture || "");
     setTouched({ school: false, classes: false });
   }, [me]);
 
@@ -48,6 +51,7 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
 
   async function save(event) {
     event.preventDefault();
+
     if (submitting.current) return;
 
     if (schoolMissing || classesMissing) {
@@ -57,16 +61,18 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
 
     submitting.current = true;
     setBusy(true);
+
     try {
       const data = await api("/api/auth/profile", "PUT", {
-        school: school,
-        classes: classes.split(/[;,]/).map((value) => value.trim()).filter(Boolean),
-        profilePicture: profilePicture
+        school,
+        classes: parseClasses(classes),
+        profilePicture
       });
-      onSaved(data.user);
-      onToast(data.message);
+
+      onSaved?.(data.user);
+      onToast?.(data.message);
     } catch (e) {
-      onToast(e.message, "err");
+      onToast?.(e.message || "Failed to save profile.", "err");
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -74,28 +80,36 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
   }
 
   async function handleProfilePictureChange(e) {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
+
     if (!file) return;
+
     if (!file.type.startsWith("image/")) {
-      onToast("Please select an image file.", "err");
+      onToast?.("Please select an image file.", "err");
       e.target.value = "";
       return;
     }
-    const maxSize = 5 * 1024 * 1024; // 5MB
+
+    const maxSize = 5 * 1024 * 1024;
+
     if (file.size > maxSize) {
-      onToast("Profile picture must be under 5MB.", "err");
+      onToast?.("Profile picture must be under 5MB.", "err");
       e.target.value = "";
       return;
     }
 
     setUploadingPhoto(true);
+
     try {
       const data = await uploadApi("/api/auth/upload-profile-picture", file);
+
       setProfilePicture(data.profilePicture);
       setProfilePicturePreview(data.profilePicture);
+
+      onToast?.("Profile picture uploaded successfully.");
     } catch (err) {
-      console.error("Profile upload error:", err.message);
-      onToast(err.message || "Failed to upload profile picture.", "err");
+      console.error("Profile upload error:", err);
+      onToast?.(err.message || "Failed to upload profile picture.", "err");
     } finally {
       setUploadingPhoto(false);
       e.target.value = "";
@@ -106,15 +120,24 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
     <section className="card tp-page" aria-labelledby="tpTitle">
       <header className="tp-hero">
         <div className="tp-hero-copy">
-          <span className="tp-eyebrow"><Settings2 size={13} aria-hidden="true" /> Profile settings</span>
+          <span className="tp-eyebrow">
+            <Settings2 size={13} aria-hidden="true" />
+            Profile settings
+          </span>
+
           <h2 id="tpTitle">School &amp; Classes Settings</h2>
+
           <p>
             These settings determine which classes can access your published tests.
             Students in your school who belong to these classes will see the tests you publish.
           </p>
         </div>
+
         <div className="tp-identity">
-          <span className="tp-identity-icon"><School size={18} aria-hidden="true" /></span>
+          <span className="tp-identity-icon">
+            <School size={18} aria-hidden="true" />
+          </span>
+
           <div>
             <strong>{me?.name || "Teacher account"}</strong>
             <span>{me?.email || "Signed in"}</span>
@@ -126,7 +149,10 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
         <div className="tp-grid">
           <section className="tp-panel">
             <div className="tp-panel-head">
-              <span className="tp-panel-icon"><School size={17} aria-hidden="true" /></span>
+              <span className="tp-panel-icon">
+                <School size={17} aria-hidden="true" />
+              </span>
+
               <div>
                 <h3>School Information</h3>
                 <p>The school name saved on your teacher profile.</p>
@@ -136,6 +162,7 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
             <label htmlFor="tpSchool" className="tp-label">
               School Name <span className="tp-required" aria-hidden="true">*</span>
             </label>
+
             <input
               id="tpSchool"
               className={`tp-input ${touched.school && schoolMissing ? "invalid" : ""}`}
@@ -147,15 +174,24 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
               aria-invalid={touched.school && schoolMissing}
               disabled={busy}
             />
-            <p className="tp-help">Use the exact school name your students see when they sign in.</p>
+
+            <p className="tp-help">
+              Use the exact school name your students see when they sign in.
+            </p>
+
             {touched.school && schoolMissing && (
-              <p className="tp-error" role="alert">School name is required.</p>
+              <p className="tp-error" role="alert">
+                School name is required.
+              </p>
             )}
           </section>
 
           <section className="tp-panel">
             <div className="tp-panel-head">
-              <span className="tp-panel-icon"><User size={17} aria-hidden="true" /></span>
+              <span className="tp-panel-icon">
+                <UserRound size={17} aria-hidden="true" />
+              </span>
+
               <div>
                 <h3>Profile Picture</h3>
                 <p>Upload a profile picture for your account.</p>
@@ -165,18 +201,31 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
             <label htmlFor="tpProfilePicture" className="tp-label">
               Profile Picture
             </label>
+
             <div className="tp-profile-picture-input profile-pic-field">
               <div className="profile-pic-uploader">
                 <span className={`profile-pic-preview${profilePicturePreview ? " has-image" : ""}`}>
                   {profilePicturePreview ? (
-                    <img src={profilePictureUrl(profilePicturePreview)} alt="Selected profile picture preview" />
+                    <img
+                      src={profilePictureUrl(profilePicturePreview)}
+                      alt="Selected profile picture preview"
+                    />
                   ) : (
                     <UserRound size={30} aria-hidden="true" />
                   )}
                 </span>
+
                 <div className="profile-pic-copy">
-                  <strong>{profilePicturePreview ? "Profile photo ready" : "Add a profile photo"}</strong>
-                  <p>{profilePicturePreview ? "Change it any time, then save your profile." : "JPG, PNG or WebP · up to 5 MB"}</p>
+                  <strong>
+                    {profilePicturePreview ? "Profile photo ready" : "Add a profile photo"}
+                  </strong>
+
+                  <p>
+                    {profilePicturePreview
+                      ? "Change it any time, then save your profile."
+                      : "JPG, PNG or WebP · up to 5 MB"}
+                  </p>
+
                   <div className="profile-pic-actions">
                     <input
                       id="tpProfilePicture"
@@ -186,20 +235,27 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
                       onChange={handleProfilePictureChange}
                       disabled={uploadingPhoto}
                     />
+
                     <label className="profile-pic-btn" htmlFor="tpProfilePicture">
                       <Camera size={15} aria-hidden="true" />
                       {profilePicturePreview ? "Change photo" : "Choose photo"}
                     </label>
+
                     {uploadingPhoto && (
                       <span className="profile-pic-status" role="status">
-                        <Loader2 className="auth-spin" size={14} aria-hidden="true" /> Uploading…
+                        <Loader2 className="auth-spin" size={14} aria-hidden="true" />
+                        Uploading…
                       </span>
                     )}
+
                     {profilePicturePreview && !uploadingPhoto && (
                       <button
                         type="button"
                         className="profile-pic-remove"
-                        onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }}
+                        onClick={() => {
+                          setProfilePicture("");
+                          setProfilePicturePreview("");
+                        }}
                       >
                         Remove
                       </button>
@@ -212,7 +268,10 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
 
           <section className="tp-panel">
             <div className="tp-panel-head">
-              <span className="tp-panel-icon"><Users size={17} aria-hidden="true" /></span>
+              <span className="tp-panel-icon">
+                <Users size={17} aria-hidden="true" />
+              </span>
+
               <div>
                 <h3>Classes Management</h3>
                 <p>Add every class you teach. Separate names with commas or semicolons.</p>
@@ -222,6 +281,7 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
             <label htmlFor="tpClasses" className="tp-label">
               Classes You Teach <span className="tp-required" aria-hidden="true">*</span>
             </label>
+
             <input
               id="tpClasses"
               className={`tp-input ${touched.classes && classesMissing ? "invalid" : ""}`}
@@ -233,15 +293,18 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
               aria-invalid={touched.classes && classesMissing}
               disabled={busy}
             />
+
             <div className="tp-class-line">
               <span className="tp-count">{classList.length} classes entered</span>
               <span>Use , or ; between class names</span>
             </div>
+
             {classList.length > 0 && (
               <div className="tp-tags" aria-label="Entered classes">
                 {classList.map((item, index) => (
                   <span className="tp-tag" key={`${item}-${index}`}>
                     {item}
+
                     <button
                       type="button"
                       aria-label={`Remove ${item}`}
@@ -254,8 +317,11 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
                 ))}
               </div>
             )}
+
             {touched.classes && classesMissing && (
-              <p className="tp-error" role="alert">Enter at least one class.</p>
+              <p className="tp-error" role="alert">
+                Enter at least one class.
+              </p>
             )}
           </section>
         </div>
@@ -270,12 +336,23 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
         <footer className="tp-actions">
           <div className="tp-actions-copy">
             <CheckCircle2 size={15} aria-hidden="true" />
-            <span>Both fields are required. Changes apply to newly published tests.</span>
+            <span>
+              Both fields are required. Changes apply to newly published tests.
+            </span>
           </div>
-          <button className="tp-save" type="submit" disabled={busy}>
-            {busy
-              ? <><Loader2 size={15} className="tp-spin" aria-hidden="true" /> Saving...</>
-              : <><Save size={15} aria-hidden="true" /> Save Changes</>}
+
+          <button className="tp-save" type="submit" disabled={busy || uploadingPhoto}>
+            {busy ? (
+              <>
+                <Loader2 size={15} className="tp-spin" aria-hidden="true" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save size={15} aria-hidden="true" />
+                Save Changes
+              </>
+            )}
           </button>
         </footer>
       </form>
