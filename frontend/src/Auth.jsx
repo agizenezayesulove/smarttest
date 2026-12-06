@@ -394,7 +394,6 @@ export default function Auth({ onLogin, onToast }) {
                       </div>
                     )}
                   </div>
-                </div>
                 <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
                   A code may be reused in another class or school, but not by two students in the same class.
                 </p>
