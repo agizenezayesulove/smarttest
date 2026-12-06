@@ -18,12 +18,7 @@ if (!fs.existsSync(uploadDir)) {
 }
 
 // ALLOWED IMAGE TYPES
-const allowedExtensions = [
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".webp"
-];
+const allowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
 const allowedMimes = [
   "image/jpeg",
@@ -49,7 +44,7 @@ const upload = multer({
   }),
 
   limits: {
-    fileSize: 5 * 1024 * 1024
+    fileSize: 5 * 1024 * 1024 // 5MB
   },
 
   fileFilter: (req, file, cb) => {
@@ -57,8 +52,7 @@ const upload = multer({
 
     if (!allowedExtensions.includes(ext)) {
       return cb(
-        new Error("Only JPEG, PNG, and WebP images are allowed"),
-        false
+        new Error("Only JPEG, PNG, and WebP images are allowed")
       );
     }
 
@@ -66,8 +60,7 @@ const upload = multer({
       return cb(
         new Error(
           "Invalid file type. Only JPEG, PNG, and WebP images are allowed."
-        ),
-        false
+        )
       );
     }
 
@@ -76,3 +69,4 @@ const upload = multer({
 });
 
 module.exports = upload;
+
