@@ -43,6 +43,8 @@ export default function Auth({ onLogin, onToast }) {
   const [className, setClassName] = useState("");
   const [school, setSchool] = useState("");
   const [classes, setClasses] = useState("");
+  const [profilePicture, setProfilePicture] = useState("");
+  const [profilePicturePreview, setProfilePicturePreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(NO_MESSAGE);
   const [validation, setValidation] = useState({});
@@ -82,6 +84,26 @@ export default function Auth({ onLogin, onToast }) {
     setValidation({});
     setCheckingToken(false);
     setTokenValid(false);
+  }
+
+  function handleProfilePictureChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setMessage({ kind: "err", text: "Please select an image file." });
+      return;
+    }
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+      setMessage({ kind: "err", text: "Profile picture must be under 5MB." });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setProfilePicture(e.target.result);
+      setProfilePicturePreview(e.target.result);
+    };
+    reader.readAsDataURL(file);
   }
 
   function fieldError(field) {
@@ -137,7 +159,8 @@ export default function Auth({ onLogin, onToast }) {
               role: role,
               name: name.trim(),
               school: school.trim(),
-              classes: classes.split(/[;,]/).map(v => v.trim()).filter(Boolean)
+              classes: classes.split(/[;,]/).map(v => v.trim()).filter(Boolean),
+              profilePicture: profilePicture
             }
           : {
               email: email.trim().toLowerCase(),
@@ -146,7 +169,8 @@ export default function Auth({ onLogin, onToast }) {
               name: name.trim(),
               code: code,
               school: school.trim(),
-              className: className
+              className: className,
+              profilePicture: profilePicture
             };
         const data = await api("/api/auth/register", "POST", body);
         onLogin(data.user, data.message);
@@ -360,9 +384,20 @@ export default function Auth({ onLogin, onToast }) {
                       {fieldError("school")}
                     </div>
                   </div>
-                  <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
-                    A code may be reused in another class or school, but not by two students in the same class.
-                  </p>
+                  <div>
+                    <label>Profile Picture (optional)</label>
+                    <input type="file" accept="image/*" onChange={handleProfilePictureChange} />
+                    {profilePicturePreview && (
+                      <div style={{ marginTop: 8 }}>
+                        <img src={profilePicturePreview} alt="Preview" style={{ width: 60, height: 60, borderRadius: 50, objectFit: "cover" }} />
+                        <button type="button" onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }} style={{ marginTop: 6, padding: 4, fontSize: 11, border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", background: "#fff" }}>Remove</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
+                  A code may be reused in another class or school, but not by two students in the same class.
+                </p>
                 </>
               )}
 

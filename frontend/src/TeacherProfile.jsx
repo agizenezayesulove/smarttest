@@ -21,6 +21,8 @@ function parseClasses(value) {
 export default function TeacherProfile({ me, onSaved, onToast }) {
   const [school, setSchool] = useState(me?.school || "");
   const [classes, setClasses] = useState((me?.classes || []).join(", "));
+  const [profilePicture, setProfilePicture] = useState(me?.profilePicture || "");
+  const [profilePicturePreview, setProfilePicturePreview] = useState(me?.profilePicture || "");
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({ school: false, classes: false });
   const submitting = useRef(false);
@@ -55,7 +57,8 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
     try {
       const data = await api("/api/auth/profile", "PUT", {
         school: school,
-        classes: classes.split(/[;,]/).map((value) => value.trim()).filter(Boolean)
+        classes: classes.split(/[;,]/).map((value) => value.trim()).filter(Boolean),
+        profilePicture: profilePicture
       });
       onSaved(data.user);
       onToast(data.message);
@@ -116,6 +119,59 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
             {touched.school && schoolMissing && (
               <p className="tp-error" role="alert">School name is required.</p>
             )}
+          </section>
+
+          <section className="tp-panel">
+            <div className="tp-panel-head">
+              <span className="tp-panel-icon"><User size={17} aria-hidden="true" /></span>
+              <div>
+                <h3>Profile Picture</h3>
+                <p>Upload a profile picture for your account.</p>
+              </div>
+            </div>
+
+            <label htmlFor="tpProfilePicture" className="tp-label">
+              Profile Picture
+            </label>
+            <div className="tp-profile-picture-input">
+              <input
+                id="tpProfilePicture"
+                className="tp-input"
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (!file) return;
+                  if (!file.type.startsWith("image/")) {
+                    onToast("Please select an image file.", "err");
+                    return;
+                  }
+                  const maxSize = 5 * 1024 * 1024;
+                  if (file.size > maxSize) {
+                    onToast("Profile picture must be under 5MB.", "err");
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = (e) => {
+                    setProfilePicture(e.target.result);
+                    setProfilePicturePreview(e.target.result);
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+              {profilePicturePreview && (
+                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                  <img src={profilePicturePreview} alt="Preview" style={{ width: 60, height: 60, borderRadius: 50, objectFit: "cover" }} />
+                  <button
+                    type="button"
+                    onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }}
+                    style={{ marginTop: 6, padding: 4, fontSize: 11, border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", background: "#fff" }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="tp-panel">
