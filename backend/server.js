@@ -77,6 +77,25 @@ app.use((req, res, next) => {
 // JSON BODY PARSER
 app.use(express.json({ limit: "2mb" }));
 
+// SERVE PROFILE PICTURES AND OTHER UPLOADS
+// Files are stored in backend/public/uploads/
+const uploadsFolder = path.join(
+  __dirname,
+  "public",
+  "uploads"
+);
+
+if (!fs.existsSync(uploadsFolder)) {
+  fs.mkdirSync(uploadsFolder, { recursive: true });
+}
+
+app.use(
+  "/uploads",
+  express.static(uploadsFolder, {
+    index: false
+  })
+);
+
 // COOKIE PARSER
 app.use((req, res, next) => {
   req.cookies = {};
