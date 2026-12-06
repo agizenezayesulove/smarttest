@@ -4077,3 +4077,350 @@ button:hover::after, button:focus-visible::after, button:active::after { transfo
   .ct-upload-btn { width: 100%; }
   .ct-processing { flex: 1 1 auto; }
 }
+
+/* ============================================================
+   DARK MODE OVERRIDES — Complete dark theme for HD SCORES
+   Applied via .dark-mode class on <html> element
+   ============================================================ */
+
+/* Base dark theme colors */
+.dark-mode {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --card-hover: #1f2937;
+  --ink: #f8fafc;
+  --muted: #94a3b8;
+  --line: #334155;
+  --primary: #6366f1;
+  --primary-dark: #818cf8;
+  --ok: #22c55e;
+  --bad: #ef4444;
+  --warn: #f59e0b;
+}
+
+/* Global dark mode body */
+body.dark-mode {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Topbar / Navbar dark mode */
+.dark-mode .topbar {
+  background: #0f172a;
+  border-color: #334155;
+}
+.dark-mode .topbar-inner {
+  background: transparent;
+}
+.dark-mode .topbar button {
+  background: transparent;
+  color: var(--ink);
+}
+.dark-mode .topbar button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.dark-mode .topbar button.active {
+  background: #1e293b;
+  color: var(--primary);
+}
+.dark-mode .topnav {
+  background: #1e293b;
+  border-color: #334155;
+}
+.dark-mode .topnav button {
+  background: transparent;
+  color: var(--ink);
+}
+.dark-mode .topnav button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.dark-mode .topbar-actions button {
+  background: #1e293b;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .topbar-actions button:hover {
+  background: #334155;
+}
+
+/* Theme toggle button styling */
+.theme-toggle-btn {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hdr-line);
+  border-radius: 11px;
+  background: #fff;
+  color: #475569;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.theme-toggle-btn:hover,
+.theme-toggle-btn[aria-expanded="true"] {
+  background: var(--hdr-soft);
+  border-color: #bfdbfe;
+  color: var(--hdr-blue);
+}
+.dark-mode .theme-toggle-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+.dark-mode .theme-toggle-btn:hover {
+  background: #334155;
+  border-color: #94a3b8;
+  color: #f1f5f9;
+}
+
+/* Profile picture avatar styling */
+.exam-system-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.avatar.large {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.dark-mode .avatar {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+/* Generic dark cards, sections, and panels */
+.dark-mode .card,
+.dark-mode .card.tp-page,
+.dark-mode .card.create-card,
+.dark-mode .card.create-card.ct-page {
+  background: #1e293b;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .card h1,
+.dark-mode .card h2,
+.dark-mode .card h3,
+.dark-mode .ct-section-copy h3 {
+  color: var(--ink);
+}
+.dark-mode .card p,
+.dark-mode .ct-section-copy p,
+.dark-mode .card .text-muted {
+  color: var(--muted);
+}
+
+/* Inputs, selects, textareas in dark mode */
+.dark-mode .ct-input,
+.dark-mode input,
+.dark-mode select,
+.dark-mode textarea {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .ct-input:focus,
+.dark-mode input:focus,
+.dark-mode select:focus,
+.dark-mode textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+/* Buttons dark mode */
+.dark-mode .btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+.dark-mode .btn.primary:hover {
+  filter: brightness(1.1);
+}
+.dark-mode .btn.secondary {
+  background: #1e293b;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .btn.secondary:hover:not(:disabled) {
+  background: #1e293b;
+}
+.dark-mode .btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: #334155;
+}
+.dark-mode .btn.ghost:hover {
+  background: #334155;
+}
+
+/* Upload section dark mode */
+.dark-mode .ct-dropzone {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .ct-dropzone.is-dragging {
+  background: #1e293b;
+  border-color: var(--ct-blue);
+}
+.dark-mode .ct-file-selected {
+  background: #0f172a;
+  border-color: #334155;
+}
+.dark-mode .ct-upload-btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+.dark-mode .ct-upload-btn.primary:hover {
+  filter: brightness(1.1);
+}
+.dark-mode .ct-upload-btn.outline {
+  background: #0f172a;
+  border-color: var(--ct-blue);
+  color: var(--ct-blue);
+}
+.dark-mode .ct-upload-btn.outline:hover {
+  background: #0f172a;
+  border-color: var(--ct-blue);
+}
+.dark-mode .ct-processing-text {
+  color: var(--ink);
+}
+
+/* Questions board / Leaderboard dark mode */
+.dark-mode .ct-question,
+.dark-mode .ct-results-table,
+.dark-mode .tt-card,
+.dark-mode .ct-card,
+.dark-mode .tt-card,
+.dark-mode .ct-results-table,
+.dark-mode .ct-results-table th,
+.dark-mode .ct-results-table td,
+.dark-mode .tt-table th,
+.dark-mode .tt-table td,
+.dark-mode .mon-table-wrap table,
+.dark-mode table {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .ct-results-table th,
+.dark-mode .tt-table th,
+.dark-mode .monitor-table th {
+  background: #1e293b;
+  color: var(--ink);
+}
+.dark-mode .ct-results-table td,
+.dark-mode .tt-table td,
+.dark-mode .monitor-table td {
+  border-color: #334155;
+}
+
+/* Results & scoring dark mode */
+.dark-mode .score-hero {
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+}
+.dark-mode .score-hero .lbl {
+  color: var(--muted);
+}
+.dark-mode .review {
+  background: #0f172a;
+  border-left-color: var(--ok);
+  border-right-color: #334155;
+  border-top-color: #334155;
+  border-bottom-color: #334155;
+}
+.dark-mode .review.good {
+  border-left-color: var(--ok);
+}
+
+/* Auth pages dark mode */
+.dark-mode .auth-card,
+.dark-mode .card,
+.dark-mode .exam-system-container {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .auth-card input,
+.dark-mode .auth-card select,
+.dark-mode .auth-card textarea {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+.dark-mode .auth-card input:focus,
+.dark-mode .auth-card select:focus,
+.dark-mode .auth-card textarea:focus {
+  border-color: var(--primary);
+}
+.dark-mode .auth-card .auth-card .sub,
+.dark-mode .auth-card label,
+.dark-mode .auth-card h2,
+.dark-mode .auth-card h3 {
+  color: var(--ink);
+}
+.dark-mode .auth-card .btn.secondary {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--primary);
+}
+.dark-mode .auth-card .btn.secondary:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+/* Miscellaneous components dark mode */
+.dark-mode .tooltip,
+.dark-mode .tooltip-box,
+.dark-mode .modal,
+.dark-mode .modal-content,
+.dark-mode .modal-body,
+.dark-mode .modal-header,
+.dark-mode .modal-footer {
+  background: #0f172a;
+  border-color: #334155;
+  color: var(--ink);
+}
+
+/* Toast / notification dark mode */
+.dark-mode .toast {
+  background: #1e293b;
+  border-color: #334155;
+  color: var(--ink);
+}
+
+/* Footer dark mode */
+.dark-mode .site-footer {
+  background: #0f172a;
+  color: var(--ink);
+}
+.dark-mode .site-footer h3,
+.dark-mode .site-footer h2,
+.dark-mode .site-footer h1 {
+  color: var(--ink);
+}
+.dark-mode .site-footer p,
+.dark-mode .site-footer a {
+  color: var(--muted);
+}
+.dark-mode .site-footer a:hover {
+  color: var(--primary);
+}
+
+/* Ensure no element has hardcoded light background in dark mode */
+.dark-mode .btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+.dark-mode .btn.primary:hover {
+  filter: brightness(1.1);
+}
