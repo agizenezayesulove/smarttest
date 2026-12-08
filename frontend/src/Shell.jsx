@@ -13,6 +13,7 @@ import {
   PlusCircle,
   ShieldCheck,
   Sun,
+  Trophy,
   UserRound,
   X
 } from "lucide-react";
@@ -153,6 +154,11 @@ export default function Shell({
             key: "monitoring",
             label: "Monitoring",
             Icon: ShieldCheck
+          },
+          {
+            key: "results",
+            label: "Leaderboard",
+            Icon: Trophy
           },
           {
             key: "profile",

@@ -28,6 +28,7 @@ export default function Footer({ me, onTab, onLogout }) {
           ["tests", "My tests"],
           ["create", "Create test"],
           ["monitoring", "Monitoring"],
+          ["results", "Leaderboard"],
           ["profile", "My school & classes"]
         ]
       : [
