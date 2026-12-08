@@ -5,10 +5,14 @@ const PasswordResetToken = require("../models/PasswordResetToken");
 const { hashPassword, verifyPassword, setSession, clearSession, requireAuth } = require("../lib/auth");
 const { sendPasswordResetEmail, mailEnabled } = require("../lib/mail");
 const uploadProfile = require("../lib/upload-profile");
+const { saveProfileImage, deleteProfileImage, deleteLocalUpload } = require("../lib/profile-image-storage");
 
 const router = express.Router();
 
 function publicUser(user) {
+  // profileImage is the canonical permanent URL. profilePicture is kept in
+  // the response for older clients that still read that field.
+  const profileImage = user.profileImage || user.profilePicture || "";
   return {
     id: user._id.toString(),
     name: user.name,
@@ -18,7 +22,9 @@ function publicUser(user) {
     school: user.school || "",
     className: user.className || "",
     classes: user.classes || [],
-    profilePicture: user.profilePicture || ""
+    profilePicture: profileImage,
+    profileImage,
+    profileImagePublicId: user.profileImagePublicId || ""
   };
 }
 
@@ -52,22 +58,114 @@ function strongEnough(password) {
   return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value);
 }
 
-router.post("/upload-profile-picture", uploadProfile.single("file"), async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ message: "No file uploaded" });
+// Only durable URLs belong in the database. Temporary browser/blob/data
+// values must never become the permanent profile image.
+function cleanProfileImageUrl(value) {
+  const url = String(value || "").trim();
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/uploads\//i.test(url)) return url;
+  return "";
+}
+
+function uploadProfileFile(req, res, next) {
+  uploadProfile.single("file")(req, res, (error) => {
+    if (error) {
+      return res.status(400).json({
+        message: error.message || "Invalid profile picture upload"
+      });
     }
-    const imageUrl = `/uploads/profile-pictures/${req.file.filename}`;
-    res.json({ message: "Profile picture uploaded successfully", profilePicture: imageUrl });
+    next();
+  });
+}
+
+// Only the signed-in user can replace their own image. The file is stored in
+// durable cloud storage when configured, and the resulting URL is written to
+// the user's MongoDB document before the response is returned.
+router.post("/upload-profile-picture", requireAuth, uploadProfileFile, async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: "No file uploaded" });
+  }
+
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(401).json({ message: "Account not found" });
+
+    const previousImage = user.profileImage || user.profilePicture || "";
+    const previousPublicId = user.profileImagePublicId || "";
+
+    const saved = await saveProfileImage(req.file);
+
+    user.profileImage = saved.url;
+    user.profilePicture = saved.url;
+    user.profileImagePublicId = saved.publicId || "";
+
+    try {
+      await user.save();
+    } catch (saveError) {
+      // The upload succeeded but the database write did not. Remove the new
+      // asset so the previous image and user document stay consistent.
+      if (saved.publicId) {
+        await deleteProfileImage(saved.publicId);
+      }
+      await deleteLocalUpload(saved.url);
+      throw saveError;
+    }
+
+    // Clean up the replaced asset only after the new URL is safely stored.
+    if (previousPublicId && previousPublicId !== user.profileImagePublicId) {
+      await deleteProfileImage(previousPublicId);
+    }
+    if (previousImage && previousImage !== user.profileImage) {
+      await deleteLocalUpload(previousImage);
+    }
+
+    res.json({
+      message: "Profile picture uploaded successfully",
+      profilePicture: user.profileImage,
+      profileImage: user.profileImage,
+      user: publicUser(user)
+    });
   } catch (e) {
     console.error("Profile upload error:", e.message);
-    res.status(500).json({ message: "Failed to upload profile picture" });
+    res.status(500).json({
+      message: e.message || "Failed to upload profile picture"
+    });
+  }
+});
+
+// Remove the signed-in user's own profile picture.
+router.delete("/profile-picture", requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(401).json({ message: "Account not found" });
+
+    const currentImage = user.profileImage || user.profilePicture || "";
+    const currentPublicId = user.profileImagePublicId || "";
+
+    user.profileImage = "";
+    user.profilePicture = "";
+    user.profileImagePublicId = "";
+    await user.save();
+
+    if (currentPublicId) {
+      await deleteProfileImage(currentPublicId);
+    }
+    await deleteLocalUpload(currentImage);
+
+    res.json({
+      message: "Profile picture removed",
+      user: publicUser(user)
+    });
+  } catch (e) {
+    console.error("Profile picture remove error:", e.message);
+    res.status(500).json({ message: "Failed to remove profile picture" });
   }
 });
 
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password, role, code, school, className, classes, profilePicture } = req.body;
+    const { name, email, password, role, code, school, className, classes, profilePicture, profileImage } = req.body;
     if (!name || !email || !password) {
       return res.status(400).json({ message: "Name, email and password are required" });
     }
@@ -115,6 +213,8 @@ router.post("/register", async (req, res) => {
       }
     }
 
+    const requestedProfileImage = cleanProfileImageUrl(profileImage || profilePicture);
+
     const user = await User.create({
       name: String(name).trim(),
       email: cleanEmail,
@@ -124,7 +224,8 @@ router.post("/register", async (req, res) => {
       school: cleanSchool,
       className: cleanClass,
       classes: cleanClasses,
-      profilePicture: String(profilePicture || "").trim()
+      profilePicture: requestedProfileImage,
+      profileImage: requestedProfileImage
     });
     setSession(res, user);
     res.status(201).json({ message: "Registered successfully", user: publicUser(user) });
@@ -287,10 +388,47 @@ router.put("/profile", requireAuth, async (req, res) => {
     const classes = rawClasses.map((value) => String(value || "").trim()).filter(Boolean);
     if (school) user.school = school;
     if (classes.length) user.classes = classes;
-    if (req.body.profilePicture !== undefined) {
-      user.profilePicture = String(req.body.profilePicture || "").trim();
+
+    const incomingProfileImage = req.body.profileImage !== undefined
+      ? req.body.profileImage
+      : req.body.profilePicture;
+    const currentProfileImage = user.profileImage || user.profilePicture || "";
+    let imageToDelete = null;
+
+    if (incomingProfileImage !== undefined) {
+      const rawProfileImage = String(incomingProfileImage || "").trim();
+      const nextProfileImage = cleanProfileImageUrl(rawProfileImage);
+
+      if (!rawProfileImage && currentProfileImage) {
+        // Explicit removal. The asset is deleted only after the empty value is
+        // saved successfully.
+        imageToDelete = {
+          url: currentProfileImage,
+          publicId: user.profileImagePublicId || ""
+        };
+        user.profileImage = "";
+        user.profilePicture = "";
+        user.profileImagePublicId = "";
+      } else if (nextProfileImage && !currentProfileImage) {
+        // Backward compatibility for older clients that saved an uploaded URL
+        // through this route.
+        user.profileImage = nextProfileImage;
+        user.profilePicture = nextProfileImage;
+      }
+      // A non-empty value that differs from the stored one is ignored here:
+      // replacement is owned by POST /upload-profile-picture, so a stale
+      // client can never overwrite a newer upload.
     }
+
     await user.save();
+
+    if (imageToDelete) {
+      if (imageToDelete.publicId) {
+        await deleteProfileImage(imageToDelete.publicId);
+      }
+      await deleteLocalUpload(imageToDelete.url);
+    }
+
     res.json({ message: "Profile updated", user: publicUser(user) });
   } catch (e) {
     res.status(500).json({ message: "Sorry, the system is under development. Please try again later." });

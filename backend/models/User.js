@@ -5,7 +5,11 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true },
   role: { type: String, enum: ["teacher", "student"], required: true },
+  // Profile image: profileImage is the canonical permanent URL; profilePicture
+  // is kept in sync for backward compatibility with existing clients/records.
   profilePicture: { type: String, default: "" },
+  profileImage: { type: String, default: "" },
+  profileImagePublicId: { type: String, default: "" },
   // A student code is unique only inside one school + class.
   // The old global `unique: true` index was removed by scripts/fix-student-code-index.js.
   code: { type: String, trim: true, uppercase: true, default: undefined },

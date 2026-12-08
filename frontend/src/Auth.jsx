@@ -43,12 +43,18 @@ export default function Auth({ onLogin, onToast }) {
   const [className, setClassName] = useState("");
   const [school, setSchool] = useState("");
   const [classes, setClasses] = useState("");
-  const [profilePicture, setProfilePicture] = useState("");
+  const [profileFile, setProfileFile] = useState(null);
   const [profilePicturePreview, setProfilePicturePreview] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(NO_MESSAGE);
   const [validation, setValidation] = useState({});
+
+  // Release the temporary browser preview URL when it changes or unmounts.
+  useEffect(() => {
+    if (!profilePicturePreview.startsWith("blob:")) return undefined;
+    return () => URL.revokeObjectURL(profilePicturePreview);
+  }, [profilePicturePreview]);
 
   useEffect(() => {
     if (mode !== "reset" || !resetToken || tokenChecked.current === resetToken) return;
@@ -87,11 +93,11 @@ export default function Auth({ onLogin, onToast }) {
     setTokenValid(false);
   }
 
-  async function handleProfilePictureChange(e) {
+  function handleProfilePictureChange(e) {
     const file = e.target.files[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setMessage({ kind: "err", text: "Please select an image file." });
+    if (!/^image\/(?:jpeg|png|webp)$/.test(file.type)) {
+      setMessage({ kind: "err", text: "Only JPG, PNG and WebP images are supported." });
       e.target.value = "";
       return;
     }
@@ -102,19 +108,17 @@ export default function Auth({ onLogin, onToast }) {
       return;
     }
 
-    setUploadingPhoto(true);
-    try {
-      const data = await uploadApi("/api/auth/upload-profile-picture", file);
-      setProfilePicture(data.profilePicture);
-      setProfilePicturePreview(data.profilePicture);
-      setMessage(NO_MESSAGE);
-    } catch (err) {
-      console.error("Profile upload error:", err.message);
-      setMessage({ kind: "err", text: err.message || "Failed to upload profile picture." });
-    } finally {
-      setUploadingPhoto(false);
-      e.target.value = "";
-    }
+    // Keep the file locally. It is uploaded after the account is created,
+    // because the upload endpoint requires an authenticated session.
+    setProfileFile(file);
+    setProfilePicturePreview(URL.createObjectURL(file));
+    setMessage(NO_MESSAGE);
+    e.target.value = "";
+  }
+
+  function clearProfilePicture() {
+    setProfileFile(null);
+    setProfilePicturePreview("");
   }
 
   function fieldError(field) {
@@ -170,8 +174,7 @@ export default function Auth({ onLogin, onToast }) {
               role: role,
               name: name.trim(),
               school: school.trim(),
-              classes: classes.split(/[;,]/).map(v => v.trim()).filter(Boolean),
-              profilePicture: profilePicture
+              classes: classes.split(/[;,]/).map(v => v.trim()).filter(Boolean)
             }
           : {
               email: email.trim().toLowerCase(),
@@ -180,11 +183,45 @@ export default function Auth({ onLogin, onToast }) {
               name: name.trim(),
               code: code,
               school: school.trim(),
-              className: className,
-              profilePicture: profilePicture
+              className: className
             };
         const data = await api("/api/auth/register", "POST", body);
-        onLogin(data.user, data.message);
+        let signedInUser = data.user;
+        let photoFailed = false;
+
+        // The account now exists and the session cookie is set, so the photo
+        // can be uploaded and attached permanently to this user.
+        if (profileFile) {
+          setUploadingPhoto(true);
+          try {
+            const uploaded = await uploadApi(
+              "/api/auth/upload-profile-picture",
+              profileFile
+            );
+            if (uploaded?.user) {
+              signedInUser = uploaded.user;
+            } else if (uploaded?.profileImage || uploaded?.profilePicture) {
+              const url = uploaded.profileImage || uploaded.profilePicture;
+              signedInUser = {
+                ...signedInUser,
+                profilePicture: url,
+                profileImage: url
+              };
+            }
+          } catch (uploadError) {
+            photoFailed = true;
+            console.error("Profile upload error:", uploadError.message);
+          } finally {
+            setUploadingPhoto(false);
+          }
+        }
+
+        onLogin(
+          signedInUser,
+          photoFailed
+            ? "Account created, but the profile picture could not be uploaded."
+            : data.message
+        );
         return;
       }
       if (mode === "forgot") {
@@ -432,7 +469,7 @@ export default function Auth({ onLogin, onToast }) {
                             <button
                               type="button"
                               className="profile-pic-remove"
-                              onClick={() => { setProfilePicture(""); setProfilePicturePreview(""); }}
+                              onClick={clearProfilePicture}
                             >
                               Remove
                             </button>

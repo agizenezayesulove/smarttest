@@ -1,6 +1,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
-import { uploadApi, profilePictureUrl } from "./api";
+import { api, uploadApi, profilePictureUrl } from "./api";
 import {
   Camera,
   CheckCircle2,
@@ -14,11 +14,11 @@ import {
 
 export default function StudentProfile({ me, onSaved, onToast }) {
   const [profilePicture, setProfilePicture] = useState(
-    me?.profilePicture || ""
+    me?.profileImage || me?.profilePicture || ""
   );
 
   const [profilePicturePreview, setProfilePicturePreview] = useState(
-    me?.profilePicture || ""
+    me?.profileImage || me?.profilePicture || ""
   );
 
   const [localPreview, setLocalPreview] = useState("");
@@ -38,8 +38,8 @@ export default function StudentProfile({ me, onSaved, onToast }) {
 
   // Update profile when logged-in student changes.
   useEffect(() => {
-    setProfilePicture(me?.profilePicture || "");
-    setProfilePicturePreview(me?.profilePicture || "");
+    setProfilePicture(me?.profileImage || me?.profilePicture || "");
+    setProfilePicturePreview(me?.profileImage || me?.profilePicture || "");
     setImageFailed(false);
   }, [me]);
 
@@ -101,21 +101,27 @@ export default function StudentProfile({ me, onSaved, onToast }) {
         file
       );
 
-      if (!data?.profilePicture) {
+      const savedUrl = data?.profileImage || data?.profilePicture;
+
+      if (!savedUrl) {
         throw new Error(
           "The server did not return the profile picture URL."
         );
       }
 
-      setProfilePicture(data.profilePicture);
-      setProfilePicturePreview(data.profilePicture);
+      setProfilePicture(savedUrl);
+      setProfilePicturePreview(savedUrl);
       setImageFailed(false);
 
-      // Update the logged-in student in the parent application.
-      if (me) {
+      // The server has already stored this URL on the student's account, so
+      // update the logged-in user in the parent application too.
+      if (data?.user) {
+        onSaved?.(data.user);
+      } else if (me) {
         onSaved?.({
           ...me,
-          profilePicture: data.profilePicture
+          profilePicture: savedUrl,
+          profileImage: savedUrl
         });
       }
 
@@ -133,27 +139,44 @@ export default function StudentProfile({ me, onSaved, onToast }) {
     }
   }
 
-  function removeProfilePicture() {
-    setProfilePicture("");
-    setProfilePicturePreview("");
-    setLocalPreview("");
-    setImageFailed(false);
+  async function removeProfilePicture() {
+    if (uploadingPhoto) return;
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    setUploadingPhoto(true);
+
+    try {
+      const data = await api("/api/auth/profile-picture", "DELETE");
+
+      setProfilePicture("");
+      setProfilePicturePreview("");
+      setLocalPreview("");
+      setImageFailed(false);
+
+      // The server cleared the URL on the student's account.
+      if (data?.user) {
+        onSaved?.(data.user);
+      } else if (me) {
+        onSaved?.({
+          ...me,
+          profilePicture: "",
+          profileImage: ""
+        });
+      }
+
+      onToast?.(data?.message || "Profile picture removed.");
+    } catch (error) {
+      console.error("Student profile remove error:", error);
+      onToast?.(
+        error.message || "Failed to remove profile picture.",
+        "err"
+      );
+    } finally {
+      setUploadingPhoto(false);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
-
-    // Notify parent that the picture was removed.
-    if (me) {
-      onSaved?.({
-        ...me,
-        profilePicture: ""
-      });
-    }
-
-    onToast?.(
-      "Profile picture removed. Save your profile if required by your application."
-    );
   }
 
   return (

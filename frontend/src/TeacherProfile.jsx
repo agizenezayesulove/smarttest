@@ -28,11 +28,11 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
   );
 
   const [profilePicture, setProfilePicture] = useState(
-    me?.profilePicture || ""
+    me?.profileImage || me?.profilePicture || ""
   );
 
   const [profilePicturePreview, setProfilePicturePreview] = useState(
-    me?.profilePicture || ""
+    me?.profileImage || me?.profilePicture || ""
   );
 
   const [localPreview, setLocalPreview] = useState("");
@@ -58,15 +58,21 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
     };
   }, [localPreview]);
 
-  // Update profile information when the logged-in teacher changes.
+  // Initialize the form when a different teacher signs in.
   useEffect(() => {
     setSchool(me?.school || "");
     setClasses((me?.classes || []).join(", "));
-    setProfilePicture(me?.profilePicture || "");
-    setProfilePicturePreview(me?.profilePicture || "");
-    setImageFailed(false);
     setTouched({ school: false, classes: false });
-  }, [me]);
+  }, [me?.id]);
+
+  // Keep the avatar in sync when the saved image changes, without resetting
+  // the school/class fields the teacher may still be editing.
+  useEffect(() => {
+    const nextImage = me?.profileImage || me?.profilePicture || "";
+    setProfilePicture(nextImage);
+    setProfilePicturePreview(nextImage);
+    setImageFailed(false);
+  }, [me?.profileImage, me?.profilePicture]);
 
   const classList = parseClasses(classes);
   const schoolMissing = !school.trim();
@@ -101,13 +107,40 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
     }));
   }
 
-  function removeProfilePicture() {
-    setProfilePicture("");
-    setProfilePicturePreview("");
-    setImageFailed(false);
+  async function removeProfilePicture() {
+    if (uploadingPhoto) return;
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    setUploadingPhoto(true);
+
+    try {
+      const data = await api("/api/auth/profile-picture", "DELETE");
+
+      setProfilePicture("");
+      setProfilePicturePreview("");
+      setLocalPreview("");
+      setImageFailed(false);
+
+      // Keep unrelated profile fields (and unsaved edits) untouched.
+      if (data?.user) {
+        onSaved?.({
+          profileImage: "",
+          profilePicture: ""
+        });
+      }
+
+      onToast?.(data?.message || "Profile picture removed.");
+    } catch (error) {
+      console.error("Profile picture remove error:", error);
+      onToast?.(
+        error.message || "Failed to remove profile picture.",
+        "err"
+      );
+    } finally {
+      setUploadingPhoto(false);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   }
 
@@ -188,16 +221,26 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
         file
       );
 
-      if (!data?.profilePicture) {
+      const savedUrl = data?.profileImage || data?.profilePicture;
+
+      if (!savedUrl) {
         throw new Error(
           "The server did not return the profile picture URL."
         );
       }
 
-      // Save the server image path.
-      setProfilePicture(data.profilePicture);
-      setProfilePicturePreview(data.profilePicture);
+      // Save the permanent URL returned by the server and update the
+      // authenticated user so the header avatar changes immediately.
+      setProfilePicture(savedUrl);
+      setProfilePicturePreview(savedUrl);
       setImageFailed(false);
+
+      // Update only the image fields in the authenticated user so unsaved
+      // school/class edits in this form are not overwritten.
+      onSaved?.({
+        profileImage: savedUrl,
+        profilePicture: savedUrl
+      });
 
       onToast?.("Profile picture uploaded successfully.");
     } catch (error) {
@@ -378,7 +421,7 @@ export default function TeacherProfile({ me, onSaved, onToast }) {
                     {uploadingPhoto
                       ? "Uploading your profile picture..."
                       : profilePicturePreview || localPreview
-                        ? "Change it any time, then save your profile."
+                        ? "Change it any time."
                         : "JPG, PNG or WebP · up to 5 MB"}
                   </p>
 

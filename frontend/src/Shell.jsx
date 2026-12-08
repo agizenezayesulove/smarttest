@@ -50,7 +50,7 @@ export default function Shell({
 
   const headerRef = useRef(null);
 
-  const photoUrl = profilePictureUrl(me?.profilePicture);
+  const photoUrl = profilePictureUrl(me?.profileImage || me?.profilePicture);
   const hasPhoto = Boolean(photoUrl) && !imageFailed;
 
   useEffect(() => {
@@ -92,7 +92,7 @@ export default function Shell({
 
   useEffect(() => {
     setImageFailed(false);
-  }, [me?.profilePicture]);
+  }, [me?.profileImage, me?.profilePicture]);
 
   function closeMenus() {
     setNavOpen(false);

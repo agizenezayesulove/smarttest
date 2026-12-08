@@ -69,6 +69,7 @@ async function requireAuth(req, res, next) {
   try {
     const user = await User.findById(session.id);
     if (!user) return res.status(401).json({ message: "Account not found" });
+    const profileImage = user.profileImage || user.profilePicture || "";
     req.user = {
       id: session.id,
       role: user.role,
@@ -79,7 +80,10 @@ async function requireAuth(req, res, next) {
       schoolKey: user.schoolKey || "",
       className: user.className || "",
       classes: user.classes || [],
-      classKeys: user.classKeys || []
+      classKeys: user.classKeys || [],
+      profilePicture: profileImage,
+      profileImage: profileImage,
+      profileImagePublicId: user.profileImagePublicId || ""
     };
     next();
   } catch (e) {

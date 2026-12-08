@@ -1,72 +1,25 @@
-
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs");
 
-// PROFILE PICTURE UPLOAD DIRECTORY
-const uploadDir = path.resolve(
-  __dirname,
-  "..",
-  "public",
-  "uploads",
-  "profile-pictures"
-);
-
-// Ensure upload directory exists
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-// ALLOWED IMAGE TYPES
 const allowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
 
-const allowedMimes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp"
-];
-
-// MULTER CONFIGURATION
+// Memory storage: the route decides where the image is persisted
+// (Cloudinary when configured, otherwise local disk) so we never depend on
+// a temp-disk path being publicly servable.
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => {
-      cb(null, uploadDir);
-    },
-
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-
-      const uniqueSuffix =
-        Date.now() + "-" + Math.round(Math.random() * 1e9);
-
-      cb(null, `profile-${uniqueSuffix}${ext}`);
-    }
-  }),
-
-  limits: {
-    fileSize: 5 * 1024 * 1024 // 5MB
-  },
-
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
   fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-
+    const ext = path.extname(String(file.originalname || "")).toLowerCase();
     if (!allowedExtensions.includes(ext)) {
-      return cb(
-        new Error("Only JPEG, PNG, and WebP images are allowed")
-      );
+      return cb(new Error("Only JPEG, PNG, and WebP images are allowed"));
     }
-
     if (!allowedMimes.includes(file.mimetype)) {
-      return cb(
-        new Error(
-          "Invalid file type. Only JPEG, PNG, and WebP images are allowed."
-        )
-      );
+      return cb(new Error("Invalid file type. Only JPEG, PNG, and WebP images are allowed."));
     }
-
     cb(null, true);
   }
 });
 
 module.exports = upload;
-
