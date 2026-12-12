@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { BookOpen } from "lucide-react";
 import "./styles.css";
 import { api } from "./api";
 import { installUniversalInput } from "./input";
@@ -9,6 +10,7 @@ import { ThemeProvider } from "./themeContext";
 // One input path for mouse, pen, touch screens and phones.
 installUniversalInput();
 
+import Landing from "./Landing";
 import Auth from "./Auth";
 import Shell from "./Shell";
 import Footer from "./Footer";
@@ -33,11 +35,30 @@ import TeacherProfile from "./TeacherProfile";
 import StudentProfile from "./StudentProfile";
 import TeacherMonitoring from "./TeacherMonitoring";
 
+// Lightweight public routing without adding a router dependency:
+// "/" and "#/" show the landing page, "#/login", "#/signup" and
+// "#/forgot" open the matching authentication screen.
+function publicRouteFromLocation() {
+  if (typeof window === "undefined") return { view: "landing", mode: "login" };
+  if (new URLSearchParams(window.location.search).get("reset")) {
+    return { view: "auth", mode: "login" };
+  }
+  const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase();
+  if (hash.startsWith("signup") || hash.startsWith("register")) return { view: "auth", mode: "signup" };
+  if (hash.startsWith("forgot") || hash.startsWith("reset")) return { view: "auth", mode: "forgot" };
+  if (hash.startsWith("login") || hash.startsWith("signin")) return { view: "auth", mode: "login" };
+  return { view: "landing", mode: "login" };
+}
+
 function App() {
   // undefined = checking login
   // null = logged out
   // object = logged in
   const [me, setMe] = useState(undefined);
+
+  const initialRoute = publicRouteFromLocation();
+  const [publicView, setPublicView] = useState(initialRoute.view);
+  const [authMode, setAuthMode] = useState(initialRoute.mode);
 
   const [tab, setTab] = useState("tests");
   const [notice, setNotice] = useState(null);
@@ -54,6 +75,39 @@ function App() {
       .then(setMe)
       .catch(() => setMe(null));
   }, []);
+
+  // Keep the public screens in sync with browser back/forward and deep links.
+  useEffect(() => {
+    function syncPublicRoute() {
+      const route = publicRouteFromLocation();
+      setPublicView(route.view);
+      setAuthMode(route.mode);
+    }
+
+    window.addEventListener("hashchange", syncPublicRoute);
+    window.addEventListener("popstate", syncPublicRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncPublicRoute);
+      window.removeEventListener("popstate", syncPublicRoute);
+    };
+  }, []);
+
+  function openAuth(mode = "login") {
+    setPublicView("auth");
+    setAuthMode(mode);
+
+    const hash = mode === "signup" ? "#/signup" : mode === "forgot" ? "#/forgot" : "#/login";
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, "", hash);
+    }
+  }
+
+  function openLanding() {
+    setPublicView("landing");
+    if (window.location.hash && window.location.hash !== "#/") {
+      window.history.pushState(null, "", "#/");
+    }
+  }
 
   function toast(text, error) {
     setNotice({
@@ -186,14 +240,25 @@ function App() {
     setEditingId(null);
     setExam(null);
     setResult(null);
+    setPublicView("landing");
+    setAuthMode("login");
+
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   }
 
   // Loading.
   if (me === undefined) {
     return (
-      <div className="empty app-loading">
-        Loading HD SCORES...
-      </div>
+      <ThemeProvider>
+        <div className="boot-splash" role="status" aria-live="polite">
+          <span className="boot-mark" aria-hidden="true"><BookOpen size={24} /></span>
+          <strong>HD SCORES</strong>
+          <span className="boot-bar" aria-hidden="true"><i /></span>
+          <p>Preparing your workspace…</p>
+        </div>
+      </ThemeProvider>
     );
   }
 
@@ -208,15 +273,27 @@ function App() {
     </div>
   ) : null;
 
-  // Authentication.
+  // Public site: landing page or authentication.
   if (!me) {
     return (
       <ThemeProvider>
-        <>
+        {publicView === "landing" ? (
+          <Landing
+            onSignIn={() => openAuth("login")}
+            onGetStarted={() => openAuth("signup")}
+          />
+        ) : (
           <Auth
+            key={authMode}
+            initialMode={authMode}
+            onHome={openLanding}
             onLogin={(user, message) => {
               setMe(user);
               setTab("tests");
+
+              if (typeof window !== "undefined") {
+                window.history.replaceState(null, "", window.location.pathname);
+              }
 
               if (message) {
                 toast(message);
@@ -224,10 +301,10 @@ function App() {
             }}
             onToast={toast}
           />
+        )}
 
-          <Footer />
-          {noticeBox}
-        </>
+        <Footer />
+        {noticeBox}
       </ThemeProvider>
     );
   }

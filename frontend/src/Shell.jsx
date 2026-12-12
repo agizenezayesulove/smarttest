@@ -9,17 +9,15 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   PlusCircle,
   ShieldCheck,
-  Sun,
   Trophy,
   UserRound,
   X
 } from "lucide-react";
 
 import Footer from "./Footer";
-import { useTheme } from "./themeContext";
+import ThemeToggle from "./ThemeToggle";
 import { profilePictureUrl } from "./api";
 
 function initials(name) {
@@ -40,7 +38,6 @@ export default function Shell({
   children
 }) {
   const teacher = me?.role === "teacher";
-  const { theme, setTheme } = useTheme();
 
   const [navOpen, setNavOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
@@ -224,30 +221,7 @@ export default function Shell({
           <div className="topbar-actions">
 
             {/* DARK / LIGHT MODE */}
-            <button
-              type="button"
-              className="theme-toggle-btn"
-              aria-label={
-                theme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              aria-pressed={theme === "dark"}
-              title={
-                theme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              onClick={() =>
-                setTheme(theme === "dark" ? "light" : "dark")
-              }
-            >
-              {theme === "dark" ? (
-                <Sun size={18} aria-hidden="true" />
-              ) : (
-                <Moon size={18} aria-hidden="true" />
-              )}
-            </button>
+            <ThemeToggle />
 
             {/* NOTIFICATIONS */}
             <div className="header-popover notice-wrap">

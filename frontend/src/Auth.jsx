@@ -24,8 +24,13 @@ function titleOf(mode) {
   return "Login form";
 }
 
-export default function Auth({ onLogin, onToast }) {
-  const [mode, setMode] = useState(() => (resetTokenFromUrl() ? "reset" : "login"));
+export default function Auth({ onLogin, onToast, initialMode = "login", onHome }) {
+  const [mode, setMode] = useState(() => {
+    if (resetTokenFromUrl()) return "reset";
+    if (initialMode === "signup") return "signup";
+    if (initialMode === "forgot") return "forgot";
+    return "login";
+  });
   const [resetToken, setResetToken] = useState(resetTokenFromUrl);
   const [checkingToken, setCheckingToken] = useState(!!resetTokenFromUrl());
   const [tokenValid, setTokenValid] = useState(false);
@@ -256,6 +261,12 @@ export default function Auth({ onLogin, onToast }) {
 
   return (
     <div className="auth-wrap">
+      {onHome && (
+        <button type="button" className="auth-home" onClick={onHome}>
+          <ArrowLeft size={15} aria-hidden="true" /> Back to home
+        </button>
+      )}
+
       <div className="auth-layout">
         <div className="auth-brand">
           <span className="auth-brand-badge"><ShieldCheck size={14} aria-hidden="true" /> HD SCORES · Secure exams</span>
