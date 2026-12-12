@@ -33,7 +33,13 @@ a { color: var(--primary); }
 
 /* Auth — minimalist SaaS styling, scoped to the existing login/sign-up page.
    Fields, state, navigation and API calls stay exactly as they are. */
+/* Auth background — local classroom photo (Yan Krukau / Pexels, free to use)
+   with a theme-aware navy overlay. The login card keeps its original theme. */
 .auth-wrap {
+  --auth-overlay-top: rgba(10, 35, 85, .50);
+  --auth-overlay-mid: rgba(10, 35, 85, .46);
+  --auth-overlay-bottom: rgba(10, 35, 85, .56);
+  --auth-vignette: rgba(4, 20, 48, .38);
   position: relative;
   isolation: isolate;
   min-height: 100vh;
@@ -45,9 +51,9 @@ a { color: var(--primary); }
   color: #0f172a;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   background:
-    radial-gradient(circle at 12% 10%, rgba(37, 99, 235, .14), transparent 34%),
-    radial-gradient(circle at 88% 88%, rgba(15, 23, 42, .08), transparent 38%),
-    linear-gradient(145deg, #f8fafc 0%, #eef2f9 52%, #f8fafc 100%);
+    linear-gradient(180deg, var(--auth-overlay-top) 0%, var(--auth-overlay-mid) 52%, var(--auth-overlay-bottom) 100%),
+    url("./assets/auth-classroom.jpg") center / cover no-repeat,
+    #0f172a;
 }
 .auth-wrap::before {
   content: "";
@@ -55,10 +61,46 @@ a { color: var(--primary); }
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: radial-gradient(rgba(15, 23, 42, .09) 1px, transparent 1px);
-  background-size: 26px 26px;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 72%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 72%);
+  background:
+    radial-gradient(ellipse 78% 96% at 16% 50%, var(--auth-vignette), transparent 72%),
+    linear-gradient(180deg, rgba(2, 15, 40, .18), transparent 32%, transparent 68%, rgba(2, 15, 40, .34));
+}
+.dark-mode .auth-wrap {
+  --auth-overlay-top: rgba(3, 18, 46, .64);
+  --auth-overlay-mid: rgba(3, 18, 46, .58);
+  --auth-overlay-bottom: rgba(3, 18, 46, .68);
+  --auth-vignette: rgba(2, 12, 32, .50);
+}
+/* The brand block sits on the photo, so it uses light text in both themes.
+   Badge, heading and accent stay in the HD SCORES navy / green / yellow palette. */
+.auth-wrap .auth-brand { color: #f8fafc; }
+.auth-wrap .auth-brand h1 {
+  background: linear-gradient(120deg, #ffffff 0%, #dbeafe 58%, #86efac 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .auth-wrap .auth-brand h1 { color: #f8fafc; }
+}
+.auth-wrap .auth-brand h1::after { background: linear-gradient(90deg, #22c55e, #facc15); }
+.auth-wrap .auth-brand .sub {
+  color: rgba(226, 232, 240, .95);
+  text-shadow: 0 1px 8px rgba(2, 15, 40, .45);
+}
+.auth-wrap .auth-brand-badge {
+  border-color: rgba(255, 255, 255, .28);
+  background: rgba(255, 255, 255, .12);
+  color: #f8fafc;
+  box-shadow: 0 6px 18px -12px rgba(2, 15, 40, .85);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 900px) {
+  .auth-wrap::before {
+    background:
+      radial-gradient(ellipse 120% 52% at 50% 12%, var(--auth-vignette), transparent 76%),
+      linear-gradient(180deg, rgba(2, 15, 40, .16), transparent 34%, transparent 66%, rgba(2, 15, 40, .30));
+  }
 }
 .auth-layout {
   position: relative;
